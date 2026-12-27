@@ -238,7 +238,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 <div id="appView" class="hidden">
   <header>
     <div class="row">
-      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v10</span></h1>
+      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v11</span></h1>
       <span class="who" id="whoAmI"></span>
       <button class="btn sm ghost" id="btnOut">Sign out</button>
     </div>
@@ -1089,7 +1089,7 @@ function extractPayment(text){
   const MON = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
   const iso = (y, m, d) => (y > 2000 && m >= 1 && m <= 12 && d >= 1 && d <= 31) ? `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}` : '';
   let date = '', m;
-  if ((m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})/i))) date = iso(+m[3], MON[m[1].toLowerCase()], +m[2]);
+  if ((m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\s*,?\s*(20\d{2})/i))) date = iso(+m[3], MON[m[1].toLowerCase()], +m[2]);
   else if ((m = t.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(20\d{2})/i))) date = iso(+m[3], MON[m[2].toLowerCase()], +m[1]);
   else if ((m = t.match(/\b(20\d{2})-(\d{2})-(\d{2})/))) date = iso(+m[1], +m[2], +m[3]);
   else if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})/))) date = iso(+m[3], +m[1], +m[2]);
@@ -1471,7 +1471,7 @@ function openBooking(b, preset){
   $('bPhone').value = b?.phone || '';
   $('bMsgr').value = b?.messenger || '';
   $('bEmail').value = b?.email || '';
-  $('bShare').classList.toggle('hidden', isNew);
+  $('bShare').classList.remove('hidden');
   $('bPax').value = b?.pax ?? '';
   $('bAdults').value = b?.adults ?? ''; $('bKids').value = b?.children ?? ''; $('bInf').value = b?.infants ?? '';
   $('bStatus').value = b?.status || (type === 'walkin' ? 'confirmed' : 'hold');
@@ -1484,7 +1484,7 @@ function openBooking(b, preset){
   $('bBalRef').value = b?.balance_ref || '';
   $('bBookedBy').value = b?.booked_by || '';
   $('bPayor').value = b?.payor_name || '';
-  $('bAck').classList.toggle('hidden', isNew);
+  $('bAck').classList.remove('hidden');
   $('bBalPaid').value = b && num(b.balance_paid) ? b.balance_paid : '';
   $('bRcpt').value = ''; $('bBalRcpt').value = '';
   showThumb('bRcptImg', null); showThumb('bBalRcptImg', null);
@@ -1558,8 +1558,8 @@ function onCheckInChange(){
   if (a && (!b || b <= a)) $('bOut').value = addDays(a, 1);
   updateNights(); refreshAmount(); updateBalance();
 }
-async function saveBooking(){
-  if (S.saving) return;                     // double-tap guard
+async function saveBooking(stay){
+  if (S.saving) return false;                     // double-tap guard
   const err = $('bErr'); err.classList.add('hidden');
   const type = S.btype, u = unitById(Number($('bUnit').value)), comp = $('bComp').checked;
   const same = type !== 'overnight' || !!u?.day_use;
@@ -1600,7 +1600,7 @@ async function saveBooking(){
     : [v.amount, v.deposit, v.balance_paid].some(x => !isFinite(x) || x < 0) ? 'Amounts must be 0 or more.'
     : v.deposit + v.balance_paid - v.amount > 0.004 ? 'Payments are more than the total amount.'
     : v.pax !== null && (!isFinite(v.pax) || v.pax < 1) ? 'Pax must be 1 or more.' : null;
-  if (bad){ err.textContent = bad; err.classList.remove('hidden'); return; }
+  if (bad){ err.textContent = bad; err.classList.remove('hidden'); return false; }
   if (v.deposit > 0 && !v.deposit_date) v.deposit_date = todayISO();
   let note = '';
   if (v.status === 'hold' && (v.deposit > 0 || comp)){ v.status = 'confirmed'; note = comp ? ' Complimentary, marked Confirmed.' : ' DP received, so it\'s now Confirmed.'; }
@@ -1616,10 +1616,18 @@ async function saveBooking(){
       ? await S.sb.from('bookings').update(v).eq('id', S.editing.id).select().single()
       : await S.sb.from('bookings').insert(v).select().single();
     if (res.error) throw res.error;
+    if (stay === true){
+      const i = S.bookings.findIndex(x => x.id === res.data.id);
+      if (i >= 0) S.bookings[i] = res.data; else S.bookings.push(res.data);
+      S.editing = res.data; $('bAck').classList.remove('hidden'); $('bShare').classList.remove('hidden');
+      $('bRcpt').value = ''; $('bBalRcpt').value = '';
+      return true;
+    }
     closeBooking();
     toast('Saved.' + note);
     await loadBookings(true);
-  }catch(e){ err.textContent = friendlyError(e); err.classList.remove('hidden'); }
+    return true;
+  }catch(e){ err.textContent = friendlyError(e); err.classList.remove('hidden'); return false; }
   finally{ S.saving = false; $('bSave').disabled = false; $('bSave').textContent = 'Save'; }
 }
 /* ---------- Send to guest: Messenger, SMS, Telegram, Viber, WhatsApp, Business Suite, Email ---------- */
@@ -1753,7 +1761,8 @@ async function renderProof(b, el){
     }catch(e){ box.insertAdjacentHTML('beforeend', `<div class="scan warn">${esc(label)}: ${esc(photoErr(e))}</div>`); }
   }
 }
-function openReceipt(){
+async function openReceipt(){
+  if (!(await saveBooking(true))) return;
   const b = S.editing && S.bookings.find(x => x.id === S.editing.id);
   if (!b){ toast('Save the booking first.'); return; }
   S.receipt = b;
@@ -1894,11 +1903,11 @@ function bind(){
   };
   $('bIn').onchange = onCheckInChange;
   $('bOut').onchange = () => { updateNights(); refreshAmount(); updateBalance(); };
-  $('bSave').onclick = saveBooking;
+  $('bSave').onclick = () => saveBooking();
   $('bClose').onclick = closeBooking;
   $('bDel').onclick = deleteBooking;
   $('bAck').onclick = openReceipt;
-  $('bShare').onclick = () => { const b = S.editing && S.bookings.find(x => x.id === S.editing.id); if (b) openShare('Send booking confirmation', confirmText(b), b, 'Booking confirmation'); };
+  $('bShare').onclick = async () => { if (!(await saveBooking(true))) return; const b = S.editing && S.bookings.find(x => x.id === S.editing.id); if (b) openShare('Send booking confirmation', confirmText(b), b, 'Booking confirmation'); };
   $('shGrid').onclick = e => { const a = e.target.closest('[data-app]'); if (a) doShare(a.dataset.app); };
   $('shCopy').onclick = () => copyText($('shText').value, 'Copied.');
   $('shClose').onclick = () => $('shModal').classList.add('hidden');
