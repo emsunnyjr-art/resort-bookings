@@ -90,7 +90,7 @@ th.today{color:#fff;background:var(--today)!important}
 .actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .actions .grow{flex:1}
 .err{background:#fdecea;color:#8a1f17;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2321;color:#fff;padding:10px 14px;border-radius:10px;z-index:60;max-width:90vw;font-size:13px}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2321;color:#fff;padding:10px 14px;border-radius:10px;z-index:60;max-width:90vw;font-size:13px}
 /* login */
 .login{max-width:380px;margin:8vh auto;padding:0 14px}
 .login h1{color:var(--brand);font-size:22px;margin:0 0 4px}
@@ -238,7 +238,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 <div id="appView" class="hidden">
   <header>
     <div class="row">
-      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v9</span></h1>
+      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v10</span></h1>
       <span class="who" id="whoAmI"></span>
       <button class="btn sm ghost" id="btnOut">Sign out</button>
     </div>
@@ -477,6 +477,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 <div class="modal hidden" id="rModal">
   <div class="sheet">
     <div class="ar" id="rBody"></div>
+    <div class="noprint" id="rProof"></div>
     <div class="actions noprint">
       <button class="btn pri grow" id="rPrint">Print / Save PDF</button>
       <button class="btn" id="rCopy">Send / share</button>
@@ -1139,6 +1140,18 @@ async function rescan(which){
   if (!f){ toast('Attach a receipt photo first.'); return; }
   scanReceipt(f, which);
 }
+const urlCache = {};
+async function receiptUrl(path){
+  if (!path) return null;
+  if (urlCache[path] && urlCache[path].exp > Date.now()) return urlCache[path].url;
+  const {data, error} = await S.sb.storage.from('receipts').createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) throw new Error(error?.message || 'not found');
+  urlCache[path] = {url: data.signedUrl, exp: Date.now() + 50 * 60000};
+  return data.signedUrl;
+}
+const photoErr = e => /bucket|row-level|permission|policy|unauthori/i.test(e.message) ? 'Photo storage is not set up. Run catch_up_all.sql in Supabase.'
+  : /not found/i.test(e.message) ? 'The saved photo is missing from storage. Attach it again.'
+  : 'Could not load the saved photo: ' + e.message;
 function showThumb(imgId, src){ const im = $(imgId), re = $(imgId.replace('Img', 'Re')); if (src){ im.src = src; im.classList.remove('hidden'); re?.classList.remove('hidden'); } else { im.removeAttribute('src'); im.classList.add('hidden'); re?.classList.add('hidden'); } }
 function openImage(src, title){ $('ivImg').src = src; $('ivOpen').href = src; $('ivTitle').textContent = title || 'Receipt'; $('ivModal').classList.remove('hidden'); }
 
@@ -1248,7 +1261,7 @@ function renderList(){
       <div class="main"><b>${esc(b.guest_name)}</b>${btypeOf(b) !== 'overnight' ? `<span class="btype">${TYPE_LABEL[btypeOf(b)]}</span>` : ''}${b.is_comp ? '<span class="btype comp">Complimentary</span>' : ''} <span class="small muted">${paxOf(b) ? paxOf(b)+' pax' : ''}</span>
         <div class="small">${esc(propById(u.property_id)?.name)} · ${esc(u.name)}</div>
         <div class="small muted">${fmtDate(b.check_in)} ${fmtTime(inTime(b,u))} → ${fmtDate(departDate(b,u))} ${fmtTime(outTime(b,u))}${sameDay(b,u) ? '' : ' · '+n+' night'+(n>1?'s':'')}</div>
-        ${b.amount && !b.is_comp ? `<div class="small">Total ${peso(b.amount)} · DP ${peso(b.deposit)}${b.deposit_receipt || b.balance_receipt ? ' 📎' : ''} · ${bal > 0 ? '<b style="color:#b52b27">Bal '+peso(bal)+'</b>' : '<span style="color:#1d6b3a">Fully paid</span>'}</div>` : ''}</div>
+        ${b.amount && !b.is_comp ? `<div class="small">Total ${peso(b.amount)} · DP ${peso(b.deposit)}${b.deposit_receipt || b.balance_receipt ? ` <button class="btn sm" data-proof="${b.id}" style="padding:1px 7px">📎 View proof</button>` : ''} · ${bal > 0 ? '<b style="color:#b52b27">Bal '+peso(bal)+'</b>' : '<span style="color:#1d6b3a">Fully paid</span>'}</div>` : ''}</div>
       <span class="pill ${b.status}">${b.status === 'hold' ? 'On hold' : b.status}</span></div>`;
   }).join('');
 }
@@ -1478,15 +1491,10 @@ function openBooking(b, preset){
   $('bRcptScan').classList.add('hidden'); $('bBalRcptScan').classList.add('hidden');
   $('bRcptCands').innerHTML = ''; $('bBalRcptCands').innerHTML = '';
   $('bDepMethod').value = b?.deposit_method || ''; $('bBalMethod').value = b?.balance_method || '';
-  if (b?.balance_receipt){
-    S.sb.storage.from('receipts').createSignedUrl(b.balance_receipt, 3600).then(({data}) => {
-      if (data?.signedUrl && S.editing?.id === b.id) showThumb('bBalRcptImg', data.signedUrl);
-    });
-  }
-  if (b?.deposit_receipt){
-    S.sb.storage.from('receipts').createSignedUrl(b.deposit_receipt, 3600).then(({data}) => {
-      if (data?.signedUrl && S.editing?.id === b.id) showThumb('bRcptImg', data.signedUrl);
-    });
+  for (const [path, img, st] of [[b?.deposit_receipt, 'bRcptImg', 'bRcptScan'], [b?.balance_receipt, 'bBalRcptImg', 'bBalRcptScan']]){
+    if (!path) continue;
+    receiptUrl(path).then(u => { if (S.editing?.id === b.id) showThumb(img, u); })
+      .catch(e => { if (S.editing?.id === b.id){ $(st).className = 'scan warn'; $(st).textContent = photoErr(e); } });
   }
   $('bSource').innerHTML = sourceOptions(b?.source || (type === 'walkin' ? 'Walk-in' : ''));
   $('bNotes').value = b?.notes || '';
@@ -1733,11 +1741,24 @@ function receiptText(b){
       `Total received: ${peso(r.received)}`, bal > 0 ? `Remaining balance: ${peso(bal)} (please settle before check-out)` : 'Fully paid'].filter(Boolean).join('\n'),
     '', `Received by: ${S.me?.name || ''}`, 'Salamat po! 🌿'].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
+async function renderProof(b, el){
+  const items = [['DP proof of payment', b.deposit_receipt], ['Balance proof of payment', b.balance_receipt]].filter(x => x[1]);
+  if (!items.length){ el.innerHTML = '<p class="small muted">No proof-of-payment photo attached.</p>'; return; }
+  el.innerHTML = '<div class="dsec"><h4>Proof of payment (tap to enlarge)</h4><div style="display:flex;gap:8px;flex-wrap:wrap" id="' + el.id + 'In"></div></div>';
+  const box = $(el.id + 'In');
+  for (const [label, path] of items){
+    try{
+      const u = await receiptUrl(path);
+      box.insertAdjacentHTML('beforeend', `<figure style="margin:0;flex:1;min-width:120px"><img class="thumb" style="max-height:200px;width:100%" src="${esc(u)}" data-view="${esc(u)}" data-title="${esc(label)}" alt="${esc(label)}"><figcaption class="small muted">${esc(label)}</figcaption></figure>`);
+    }catch(e){ box.insertAdjacentHTML('beforeend', `<div class="scan warn">${esc(label)}: ${esc(photoErr(e))}</div>`); }
+  }
+}
 function openReceipt(){
   const b = S.editing && S.bookings.find(x => x.id === S.editing.id);
   if (!b){ toast('Save the booking first.'); return; }
   S.receipt = b;
   renderReceipt(b);
+  renderProof(b, $('rProof'));
   $('rModal').classList.remove('hidden');
 }
 
@@ -1825,7 +1846,16 @@ function bind(){
   $('fCopy').onclick = copyMonthText;
 
   ['lSearch','lWhen','lStatus'].forEach(id => $(id).oninput = renderList);
-  $('lBox').onclick = e => { const it = e.target.closest('[data-open]'); if (it) openBooking(S.bookings.find(b => b.id === it.dataset.open)); };
+  $('lBox').onclick = async e => {
+    const pf = e.target.closest('[data-proof]');
+    if (pf){
+      const b = S.bookings.find(x => x.id === pf.dataset.proof);
+      try{ openImage(await receiptUrl(b.deposit_receipt || b.balance_receipt), 'Proof of payment · ' + b.guest_name); }catch(err){ toast(photoErr(err)); }
+      return;
+    }
+    const it = e.target.closest('[data-open]'); if (it) openBooking(S.bookings.find(b => b.id === it.dataset.open));
+  };
+  $('rProof').onclick = e => { const im = e.target.closest('[data-view]'); if (im) openImage(im.dataset.view, im.dataset.title); };
 
   $('uAdd').onclick = addUnitRow;
   $('uSave').onclick = saveUnits;
