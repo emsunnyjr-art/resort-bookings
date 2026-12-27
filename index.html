@@ -238,7 +238,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 <div id="appView" class="hidden">
   <header>
     <div class="row">
-      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v12</span></h1>
+      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v13</span></h1>
       <span class="who" id="whoAmI"></span>
       <button class="btn sm ghost" id="btnOut">Sign out</button>
     </div>
@@ -511,6 +511,8 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
   <div class="sheet">
     <h2 id="shTitle">Send</h2>
     <div class="small muted" id="shTo"></div>
+    <button class="btn pri hidden" id="shPdf" style="width:100%;margin-top:10px">📄 Send receipt as PDF</button>
+    <p class="small muted hidden" id="shPdfNote" style="margin:4px 0 0">Makes a PDF of the receipt and opens your phone's share list. Pick Messenger, Viber, Telegram, Mail or Files, then the person.</p>
     <div class="shgrid" id="shGrid"></div>
     <label for="shText">Message (you can edit it)</label>
     <textarea id="shText"></textarea>
@@ -1659,7 +1661,9 @@ const SHARE_APPS = [
   {id: 'email', label: 'Email', ic: '@', bg: '#ea4335', url: (c, t, subj) => `mailto:${encodeURIComponent(c.email || '')}?subject=${encodeURIComponent(subj || '')}&body=${encodeURIComponent(t)}`},
   {id: 'more', label: 'More…', ic: '⋯', bg: '#8e8e93'}
 ];
-function openShare(title, text, booking, subject){
+function openShare(title, text, booking, subject, pdf){
+  S.sharePdf = pdf || null;
+  $('shPdf').classList.toggle('hidden', !pdf); $('shPdfNote').classList.toggle('hidden', !pdf);
   const c = contactOf(booking);
   S.share = {text, c, subject: subject || title};
   $('shTitle').textContent = title;
@@ -1672,6 +1676,43 @@ function openShare(title, text, booking, subject){
   }).join('');
   $('shModal').classList.remove('hidden');
 }
+/* ---------- Receipt as PDF (made on the phone) ---------- */
+async function receiptPdf(b){
+  if (!window.html2canvas) await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+  if (!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  // render the receipt off-screen at a fixed A5-like width so phone and desktop give the same page
+  const box = document.createElement('div');
+  box.className = 'ar'; box.style.cssText = 'position:fixed;left:-10000px;top:0;width:520px;padding:24px;background:#fff';
+  box.innerHTML = $('rBody').innerHTML;
+  document.body.appendChild(box);
+  try{
+    const canvas = await html2canvas(box, {scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false});
+    const pdf = new jspdf.jsPDF({unit: 'mm', format: 'a5', orientation: 'portrait'});
+    const pw = 148, ph = 210, m = 8;
+    let w = pw - 2 * m, h = canvas.height * w / canvas.width;
+    if (h > ph - 2 * m){ h = ph - 2 * m; w = canvas.width * h / canvas.height; }
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, m, w, h);
+    const safe = String(b.guest_name || 'guest').replace(/[^A-Za-z0-9 ._-]/g, '').trim().replace(/\s+/g, ' ');
+    return new File([pdf.output('blob')], `${arNo(b)} ${safe}.pdf`, {type: 'application/pdf'});
+  } finally { box.remove(); }
+}
+async function sendReceiptPdf(){
+  const b = S.sharePdf; if (!b) return;
+  const btn = $('shPdf'); btn.disabled = true; btn.textContent = 'Making the PDF…';
+  try{
+    const file = await receiptPdf(b);
+    const data = {files: [file], title: file.name, text: `Acknowledgment receipt ${arNo(b)} · ${b.guest_name}`};
+    if (navigator.canShare && navigator.canShare({files: [file]})){
+      try{ await navigator.share(data); }catch(e){ if (e.name !== 'AbortError') throw e; }
+    } else {   // computer: download it, then attach it in the chat or email
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      toast('PDF downloaded: ' + file.name + '. Attach it in the chat or email.');
+    }
+  }catch(e){ toast('Could not make the PDF: ' + friendlyError(e)); }
+  finally{ btn.disabled = false; btn.textContent = '📄 Send receipt as PDF'; }
+}
+
 async function doShare(id){
   const a = SHARE_APPS.find(x => x.id === id); if (!a || !S.share) return;
   const t = $('shText').value, c = S.share.c;
@@ -1935,7 +1976,8 @@ function bind(){
   $('rClose').onclick = () => $('rModal').classList.add('hidden');
   $('rModal').onclick = e => { if (e.target === $('rModal')) $('rModal').classList.add('hidden'); };
   $('rPrint').onclick = () => window.print();
-  $('rCopy').onclick = () => S.receipt && openShare('Send receipt', receiptText(S.receipt), S.receipt, 'Acknowledgment receipt ' + arNo(S.receipt));
+  $('rCopy').onclick = () => S.receipt && openShare('Send receipt', receiptText(S.receipt), S.receipt, 'Acknowledgment receipt ' + arNo(S.receipt), S.receipt);
+  $('shPdf').onclick = sendReceiptPdf;
   $('bDep').addEventListener('input', () => { if (num($('bDep').value) > 0 && !$('bDepDate').value) $('bDepDate').value = todayISO(); });
   $('bModal').onclick = e => { if (e.target === $('bModal')) closeBooking(); };
   document.addEventListener('keydown', e => {
