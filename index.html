@@ -61,6 +61,7 @@ td.d.booked{background:var(--booked);color:var(--booked-ink)}
 td.d.blocked{background:var(--blocked)}
 td.d.start{font-weight:700}
 th.today{color:#fff;background:var(--today)!important}
+@media(min-width:700px){table.cal .unit{min-width:210px;max-width:260px}}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
 /* lists */
@@ -124,6 +125,7 @@ table.set input[type=checkbox]{width:auto}
   <div class="card">
     <p>You're signed in as <b id="naEmail"></b>, but this email isn't on the staff list yet.</p>
     <p class="muted small">Ask Mario to add it in Settings → Staff, then tap Retry.</p>
+    <p class="small muted" id="naDetail"></p>
     <div class="actions"><button class="btn pri grow" id="naRetry">Retry</button><button class="btn" id="naOut">Sign out</button></div>
   </div>
 </section>
@@ -165,8 +167,8 @@ table.set input[type=checkbox]{width:auto}
         <span><i class="sw" style="background:var(--free)"></i>Available</span>
         <span><i class="sw" style="background:var(--hold)"></i>On hold (no deposit yet)</span>
         <span><i class="sw" style="background:var(--booked)"></i>Booked</span>
-        <span><i class="sw" style="background:var(--blocked)"></i>Blocked by whole-resort booking</span>
-        <span>★ whole resort/villa</span><span>☀ day use</span>
+        <span><i class="sw" style="background:var(--blocked)"></i>Blocked by a section or whole-resort booking</span>
+        <span>★ section / whole resort</span><span>☀ day use</span>
       </div>
       <p class="small muted">Tap an empty day to book it. Tap a colored day to open the booking. Each column is a night (or the day, for day-use units).</p>
     </section>
@@ -214,7 +216,7 @@ table.set input[type=checkbox]{width:auto}
     <section id="tab-set" class="hidden">
       <div class="card">
         <div class="bar"><b style="flex:1">Units</b><button class="btn sm" id="uAdd">+ Add unit</button></div>
-        <p class="small muted" style="margin-top:0">"Whole resort" units block every other unit of that resort on the same dates. "Day use" units are booked one day at a time.</p>
+        <p class="small muted" style="margin-top:0"><b>Uses</b> = the rooms and pools a unit takes, comma-separated (R1–R5 upper rooms, UP upper pool, ST studio, LP lower pool, BALSA, VILLA). Units that share any of these can't be booked on the same night. "Day use" units are booked one day at a time.</p>
         <div class="scroll"><table class="set" id="uTable"></table></div>
         <div class="actions"><button class="btn pri" id="uSave">Save units</button></div>
       </div>
@@ -338,7 +340,7 @@ function show(id){ ['loginView','noAccessView','appView'].forEach(v => $(v).clas
 function friendlyError(e){
   const m = (e && (e.message || e.error_description)) || String(e);
   if (m.includes('CONFLICT:')) return 'Not available: ' + m.split('CONFLICT:')[1].trim();
-  if (/Failed to fetch|NetworkError/i.test(m)) return 'No connection. Check your internet and try again.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No connection. Check your internet and try again.';
   if (/row-level security|permission/i.test(m)) return 'You don\'t have permission for this. Ask Mario.';
   return m;
 }
@@ -349,7 +351,10 @@ const propById = id => S.props.find(p => p.id === id);
 const activeUnits = () => S.units.filter(u => u.active && (S.prop === 'all' || u.property_id === S.prop))
   .sort((a,b) => (propById(a.property_id)?.sort ?? 0) - (propById(b.property_id)?.sort ?? 0) || a.sort - b.sort || a.name.localeCompare(b.name));
 
-// Booking that occupies `unit` on night `date` (directly or via whole-property booking).
+// Physical spaces a unit uses (rooms, pools). Two units clash when they share one.
+const spacesOf = u => (u.spaces && u.spaces.length) ? u.spaces : ['unit:' + u.id];
+const sharesSpace = (a, b) => { const sb = spacesOf(b); return spacesOf(a).some(x => sb.includes(x)); };
+// Booking that occupies `unit` on night `date`, directly or through a section/whole-resort booking.
 function occupant(unit, date){
   let via = null;
   for (const b of S.bookings){
@@ -358,7 +363,7 @@ function occupant(unit, date){
     if (b.unit_id === unit.id) return {b, direct:true};
     const bu = unitById(b.unit_id);
     if (!bu || bu.property_id !== unit.property_id) continue;
-    if (bu.is_whole_property || unit.is_whole_property) via = via || {b, direct:false};
+    if (sharesSpace(bu, unit)) via = via || {b, direct:false};
   }
   return via;
 }
@@ -404,7 +409,11 @@ async function onSession(session){
   if (!S.user){ show('loginView'); return; }
   const email = S.user.email.toLowerCase();
   const {data, error} = await S.sb.from('staff').select('*').eq('email', email).eq('active', true).maybeSingle();
-  if (error || !data){ $('naEmail').textContent = email; show('noAccessView'); return; }
+  if (error || !data){
+    $('naEmail').textContent = email;
+    $('naDetail').textContent = error ? 'Details: ' + friendlyError(error) : '';
+    show('noAccessView'); return;
+  }
   S.me = data;
   $('whoAmI').textContent = data.name;
   $('tabSet').classList.toggle('hidden', data.role !== 'owner');
@@ -468,7 +477,7 @@ function renderCal(){
       lastProp = u.property_id;
       h += `<tr class="prop"><td class="unit">${esc(propById(u.property_id)?.name)}</td><td colspan="${days.length}"></td></tr>`;
     }
-    const tag = u.is_whole_property ? ' ★' : (u.day_use ? ' ☀' : '');
+    const tag = spacesOf(u).length > 1 ? ' ★' : (u.day_use ? ' ☀' : '');
     h += `<tr><td class="unit" title="${esc(u.name)}">${esc(u.name)}${tag}</td>`;
     for (const d of days){
       const o = occupant(u, d);
@@ -596,14 +605,14 @@ function renderList(){
 /* ================= SETTINGS (owner) ================= */
 async function renderSettings(){
   const pOpts = pid => S.props.map(p => `<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.name)}</option>`).join('');
-  $('uTable').innerHTML = '<tr><th>Resort</th><th>Unit name</th><th>Pax</th><th>Rate ₱</th><th>Day use</th><th>Whole resort</th><th>Active</th><th>Order</th></tr>' +
+  $('uTable').innerHTML = '<tr><th>Resort</th><th>Unit name</th><th>Pax</th><th>Rate ₱</th><th>Day use</th><th>Uses</th><th>Active</th><th>Order</th></tr>' +
     S.units.slice().sort((a,b)=>a.property_id-b.property_id||a.sort-b.sort).map(u => `<tr data-uid="${u.id}">
       <td><select data-f="property_id">${pOpts(u.property_id)}</select></td>
       <td><input type="text" data-f="name" value="${esc(u.name)}" style="min-width:150px"></td>
       <td><input type="number" data-f="capacity" value="${u.capacity ?? ''}" style="width:60px"></td>
       <td><input type="number" data-f="rate" value="${u.rate ?? ''}" style="width:80px"></td>
       <td><input type="checkbox" data-f="day_use" ${u.day_use?'checked':''}></td>
-      <td><input type="checkbox" data-f="is_whole_property" ${u.is_whole_property?'checked':''}></td>
+      <td><input type="text" data-f="spaces" value="${esc((u.spaces||[]).join(', '))}" style="min-width:140px" placeholder="e.g. R1"></td>
       <td><input type="checkbox" data-f="active" ${u.active?'checked':''}></td>
       <td><input type="number" data-f="sort" value="${u.sort}" style="width:50px"></td></tr>`).join('');
   const {data, error} = await S.sb.from('staff').select('*').order('created_at');
@@ -624,7 +633,7 @@ function addUnitRow(){
     <td><input type="number" data-f="capacity" style="width:60px"></td>
     <td><input type="number" data-f="rate" style="width:80px"></td>
     <td><input type="checkbox" data-f="day_use"></td>
-    <td><input type="checkbox" data-f="is_whole_property"></td>
+    <td><input type="text" data-f="spaces" style="min-width:140px" placeholder="e.g. R1"></td>
     <td><input type="checkbox" data-f="active" checked></td>
     <td><input type="number" data-f="sort" value="99" style="width:50px"></td>`;
   $('uTable').appendChild(tr);
@@ -638,7 +647,8 @@ async function saveUnits(){
       const v = {};
       tr.querySelectorAll('[data-f]').forEach(el => {
         const f = el.dataset.f;
-        if (el.type === 'checkbox') v[f] = el.checked;
+        if (f === 'spaces') v[f] = el.value.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+        else if (el.type === 'checkbox') v[f] = el.checked;
         else if (el.type === 'number' || f === 'property_id') v[f] = el.value === '' ? null : Number(el.value);
         else v[f] = el.value.trim();
       });
