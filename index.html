@@ -111,6 +111,8 @@ table.set input[type=checkbox]{width:auto}
 .tag{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
 .tag.red{background:#fdecea;color:#8a1f17}.tag.amber{background:var(--hold);color:var(--hold-ink)}.tag.gray{background:#eef0ee;color:#555}
 a.rlink{font-size:12px}
+.scan{font-size:12px;margin-top:4px;color:var(--brand)}
+.scan.warn{color:#8a5a00}
 .seg{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 2px}
 .seg button{flex:1;min-width:max-content;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 8px;font-size:13px;cursor:pointer}
 .seg button.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
@@ -390,13 +392,17 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
       <div class="grid2">
         <div><label for="bDepRef">DP reference no.</label><input id="bDepRef" type="text" placeholder="GCash / bank ref" autocomplete="off">
           <label for="bDepDate">DP date</label><input id="bDepDate" type="date"></div>
-        <div><label for="bRcpt">DP receipt photo</label><input id="bRcpt" type="file" accept="image/*">
+        <div><label for="bRcpt">DP receipt photo (reads the ref no.)</label><input id="bRcpt" type="file" accept="image/*">
+          <div class="scan hidden" id="bRcptScan"></div>
           <a id="bRcptView" class="rlink hidden" target="_blank" rel="noopener">View saved receipt</a></div>
       </div>
       <div class="grid2">
         <div><label for="bBalPaid">Balance paid at resort ₱</label><input id="bBalPaid" type="number" min="0" step="0.01" inputmode="decimal">
           <label for="bBalRef">Balance payment ref. / OR no.</label><input id="bBalRef" type="text" placeholder="Cash / GCash ref" autocomplete="off"></div>
-        <div style="display:flex;align-items:flex-end"><button class="btn" id="bMarkPaid" type="button" style="width:100%">Mark fully paid</button></div>
+        <div><label for="bBalRcpt">Balance receipt photo (reads the ref no.)</label><input id="bBalRcpt" type="file" accept="image/*">
+          <div class="scan hidden" id="bBalRcptScan"></div>
+          <a id="bBalRcptView" class="rlink hidden" target="_blank" rel="noopener">View saved receipt</a>
+          <button class="btn" id="bMarkPaid" type="button" style="width:100%;margin-top:8px">Mark fully paid</button></div>
       </div>
       <div class="balline" id="bBal"></div>
       <button class="btn sm" id="bCopyMsg" type="button" style="margin-top:8px">Copy balance reminder for guest</button>
@@ -875,16 +881,76 @@ function openUnitInfo(id){
 }
 
 /* ---------- Receipt photo: shrink on the phone, then upload ---------- */
-async function shrinkImage(file){
+async function shrinkImage(file, maxSide, gray){
   const url = URL.createObjectURL(file);
   try{
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not read that photo. Try a screenshot or JPG.')); i.src = url; });
-    const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height));
+    const max = maxSide || 1600, k = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const g = c.getContext('2d'); if (gray) g.filter = 'grayscale(1) contrast(1.2)'; g.drawImage(img, 0, 0, c.width, c.height);
     return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
   } finally { URL.revokeObjectURL(url); }
 }
+/* ---------- Read ref no. / amount / date from a receipt photo (on the phone, free) ---------- */
+// Pull the reference no., amount and date out of OCR text from a GCash / Maya / bank / OR photo.
+function extractPayment(text){
+  const t = String(text).replace(/[|]/g, 'I').replace(/\r/g, '');
+  const lines = t.split('\n').map(x => x.trim()).filter(Boolean);
+  const clean = v => v.replace(/[^A-Za-z0-9-]/g, '').replace(/^-+|-+$/g, '');
+  const okRef = v => v.length >= 6 && /\d/.test(v);
+  let ref = '';
+  const label = /\b(ref(?:erence)?\.?\s*(?:no|num(?:ber)?|id|#|code)?\.?|transaction\s*(?:id|no\.?|number|ref\.?)|trace\s*no\.?|confirmation\s*(?:no\.?|number|code)|invoice\s*no\.?|o\.?r\.?\s*no\.?)\s*[:#.]?\s*(.*)$/i;
+  for (let i = 0; i < lines.length && !ref; i++){
+    const m = lines[i].match(label);
+    if (!m) continue;
+    const same = clean(m[2] || ''), next = clean(lines[i + 1] || '');
+    if (okRef(same)) ref = same; else if (okRef(next)) ref = next;
+  }
+  if (!ref){   // fallback: longest run of 10-16 digits (spaces allowed)
+    const runs = (t.match(/\d[\d ]{8,22}\d/g) || []).map(x => x.replace(/\s/g, '')).filter(x => x.length >= 10 && x.length <= 16);
+    ref = runs.sort((a, b) => b.length - a.length)[0] || '';
+  }
+  let amount = null;
+  const amt = s => Number(s.replace(/,/g, ''));
+  const am = t.match(/(?:total\s*amount(?:\s*sent)?|amount\s*(?:sent|paid)?|you\s*sent|sent|total|paid)\s*[:\-]?\s*(?:₱|PHP|Php|P|\$)?\s*([\d]{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)/i)
+        || t.match(/(?:₱|PHP|Php)\s*([\d]{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)/);
+  if (am && amt(am[1]) > 0) amount = amt(am[1]);
+  const MON = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  const iso = (y, m, d) => (y > 2000 && m >= 1 && m <= 12 && d >= 1 && d <= 31) ? `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}` : '';
+  let date = '', m;
+  if ((m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})/i))) date = iso(+m[3], MON[m[1].toLowerCase()], +m[2]);
+  else if ((m = t.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(20\d{2})/i))) date = iso(+m[3], MON[m[2].toLowerCase()], +m[1]);
+  else if ((m = t.match(/\b(20\d{2})-(\d{2})-(\d{2})/))) date = iso(+m[1], +m[2], +m[3]);
+  else if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})/))) date = iso(+m[3], +m[1], +m[2]);
+  return {ref, amount, date};
+}
+
+let ocrWorker = null;
+function loadScript(src){ return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('Could not load the photo reader. Check your internet.')); document.head.appendChild(el); }); }
+async function ocrText(file){
+  if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker('eng');
+  const blob = await shrinkImage(file, 2000, true);
+  const {data} = await ocrWorker.recognize(blob);
+  return data.text || '';
+}
+async function scanReceipt(file, which){
+  const st = $(which === 'dp' ? 'bRcptScan' : 'bBalRcptScan');
+  const refEl = $(which === 'dp' ? 'bDepRef' : 'bBalRef'), amtEl = $(which === 'dp' ? 'bDep' : 'bBalPaid');
+  st.className = 'scan'; st.textContent = 'Reading the receipt… (first time takes a few seconds)';
+  try{
+    const r = extractPayment(await ocrText(file));
+    if (S.saving) return;
+    const got = [];
+    if (r.ref){ refEl.value = r.ref; got.push('ref ' + r.ref); }
+    if (r.amount && !num(amtEl.value)){ amtEl.value = r.amount; got.push(peso(r.amount)); }
+    if (which === 'dp' && r.date){ $('bDepDate').value = r.date; got.push(fmtDate(r.date)); }
+    updateBalance();
+    if (got.length){ st.textContent = 'Read from photo: ' + got.join(' · ') + '. Please check it matches.'; }
+    else { st.className = 'scan warn'; st.textContent = 'Could not find a ref no. in the photo. Type it in.'; }
+  }catch(e){ st.className = 'scan warn'; st.textContent = friendlyError(e) + ' Type the ref no. in.'; }
+}
+
 async function uploadReceipt(file){
   const blob = await shrinkImage(file);
   const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
@@ -993,7 +1059,7 @@ function renderList(){
       <div class="main"><b>${esc(b.guest_name)}</b>${btypeOf(b) !== 'overnight' ? `<span class="btype">${TYPE_LABEL[btypeOf(b)]}</span>` : ''}${b.is_comp ? '<span class="btype comp">Complimentary</span>' : ''} <span class="small muted">${paxOf(b) ? paxOf(b)+' pax' : ''}</span>
         <div class="small">${esc(propById(u.property_id)?.name)} · ${esc(u.name)}</div>
         <div class="small muted">${fmtDate(b.check_in)} ${fmtTime(inTime(b,u))} → ${fmtDate(departDate(b,u))} ${fmtTime(outTime(b,u))}${sameDay(b,u) ? '' : ' · '+n+' night'+(n>1?'s':'')}</div>
-        ${b.amount && !b.is_comp ? `<div class="small">Total ${peso(b.amount)} · DP ${peso(b.deposit)}${b.deposit_receipt ? ' 📎' : ''} · ${bal > 0 ? '<b style="color:#b52b27">Bal '+peso(bal)+'</b>' : '<span style="color:#1d6b3a">Fully paid</span>'}</div>` : ''}</div>
+        ${b.amount && !b.is_comp ? `<div class="small">Total ${peso(b.amount)} · DP ${peso(b.deposit)}${b.deposit_receipt || b.balance_receipt ? ' 📎' : ''} · ${bal > 0 ? '<b style="color:#b52b27">Bal '+peso(bal)+'</b>' : '<span style="color:#1d6b3a">Fully paid</span>'}</div>` : ''}</div>
       <span class="pill ${b.status}">${b.status === 'hold' ? 'On hold' : b.status}</span></div>`;
   }).join('');
 }
@@ -1215,8 +1281,14 @@ function openBooking(b, preset){
   $('bPayor').value = b?.payor_name || '';
   $('bAck').classList.toggle('hidden', isNew);
   $('bBalPaid').value = b && num(b.balance_paid) ? b.balance_paid : '';
-  $('bRcpt').value = '';
-  $('bRcptView').classList.add('hidden');
+  $('bRcpt').value = ''; $('bBalRcpt').value = '';
+  $('bRcptView').classList.add('hidden'); $('bBalRcptView').classList.add('hidden');
+  $('bRcptScan').classList.add('hidden'); $('bBalRcptScan').classList.add('hidden');
+  if (b?.balance_receipt){
+    S.sb.storage.from('receipts').createSignedUrl(b.balance_receipt, 3600).then(({data}) => {
+      if (data?.signedUrl && S.editing?.id === b.id){ $('bBalRcptView').href = data.signedUrl; $('bBalRcptView').classList.remove('hidden'); }
+    });
+  }
   if (b?.deposit_receipt){
     S.sb.storage.from('receipts').createSignedUrl(b.deposit_receipt, 3600).then(({data}) => {
       if (data?.signedUrl && S.editing?.id === b.id){ $('bRcptView').href = data.signedUrl; $('bRcptView').classList.remove('hidden'); }
@@ -1252,7 +1324,7 @@ function updateNights(){
 }
 function applyComp(){
   const c = $('bComp').checked;
-  ['bAmt','bDep','bDepRef','bDepDate','bBalPaid','bBalRef','bRcpt','bMarkPaid'].forEach(id => $(id).disabled = c);
+  ['bAmt','bDep','bDepRef','bDepDate','bBalPaid','bBalRef','bRcpt','bBalRcpt','bMarkPaid'].forEach(id => $(id).disabled = c);
   if (c){ $('bAmt').value = 0; $('bDep').value = ''; $('bBalPaid').value = ''; }
   else if (!S.editing && !num($('bAmt').value)){ S.amtTouched = false; refreshAmount(); }
   updateBalance();
@@ -1332,6 +1404,8 @@ async function saveBooking(){
   try{
     const file = comp ? null : $('bRcpt').files[0];
     if (file){ $('bSave').textContent = 'Uploading receipt…'; v.deposit_receipt = await uploadReceipt(file); $('bSave').textContent = 'Saving…'; }
+    const file2 = comp ? null : $('bBalRcpt').files[0];
+    if (file2){ $('bSave').textContent = 'Uploading receipt…'; v.balance_receipt = await uploadReceipt(file2); $('bSave').textContent = 'Saving…'; }
     const res = S.editing
       ? await S.sb.from('bookings').update(v).eq('id', S.editing.id).select().single()
       : await S.sb.from('bookings').insert(v).select().single();
@@ -1526,6 +1600,8 @@ function bind(){
   $('bClose').onclick = closeBooking;
   $('bDel').onclick = deleteBooking;
   $('bAck').onclick = openReceipt;
+  $('bRcpt').onchange = () => { const f = $('bRcpt').files[0]; if (f) scanReceipt(f, 'dp'); };
+  $('bBalRcpt').onchange = () => { const f = $('bBalRcpt').files[0]; if (f) scanReceipt(f, 'bal'); };
   $('rClose').onclick = () => $('rModal').classList.add('hidden');
   $('rModal').onclick = e => { if (e.target === $('rModal')) $('rModal').classList.add('hidden'); };
   $('rPrint').onclick = () => window.print();
