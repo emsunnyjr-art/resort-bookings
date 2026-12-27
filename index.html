@@ -394,7 +394,8 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
           <a id="bRcptView" class="rlink hidden" target="_blank" rel="noopener">View saved receipt</a></div>
       </div>
       <div class="grid2">
-        <div><label for="bBalPaid">Balance paid at resort ₱</label><input id="bBalPaid" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div><label for="bBalPaid">Balance paid at resort ₱</label><input id="bBalPaid" type="number" min="0" step="0.01" inputmode="decimal">
+          <label for="bBalRef">Balance payment ref. / OR no.</label><input id="bBalRef" type="text" placeholder="Cash / GCash ref" autocomplete="off"></div>
         <div style="display:flex;align-items:flex-end"><button class="btn" id="bMarkPaid" type="button" style="width:100%">Mark fully paid</button></div>
       </div>
       <div class="balline" id="bBal"></div>
@@ -1209,6 +1210,7 @@ function openBooking(b, preset){
   $('bDep').value = b?.deposit ?? '';
   $('bDepRef').value = b?.deposit_ref || '';
   $('bDepDate').value = b?.deposit_date || '';
+  $('bBalRef').value = b?.balance_ref || '';
   $('bBookedBy').value = b?.booked_by || '';
   $('bPayor').value = b?.payor_name || '';
   $('bAck').classList.toggle('hidden', isNew);
@@ -1250,7 +1252,7 @@ function updateNights(){
 }
 function applyComp(){
   const c = $('bComp').checked;
-  ['bAmt','bDep','bDepRef','bDepDate','bBalPaid','bRcpt','bMarkPaid'].forEach(id => $(id).disabled = c);
+  ['bAmt','bDep','bDepRef','bDepDate','bBalPaid','bBalRef','bRcpt','bMarkPaid'].forEach(id => $(id).disabled = c);
   if (c){ $('bAmt').value = 0; $('bDep').value = ''; $('bBalPaid').value = ''; }
   else if (!S.editing && !num($('bAmt').value)){ S.amtTouched = false; refreshAmount(); }
   updateBalance();
@@ -1304,6 +1306,7 @@ async function saveBooking(){
     deposit: comp || $('bDep').value === '' ? 0 : Number($('bDep').value),
     deposit_ref: comp ? null : ($('bDepRef').value.trim() || null),
     deposit_date: comp ? null : ($('bDepDate').value || null),
+    balance_ref: comp ? null : ($('bBalRef').value.trim() || null),
     booked_by: $('bBookedBy').value.trim() || null,
     payor_name: $('bPayor').value.trim() || null,
     balance_paid: comp || $('bBalPaid').value === '' ? 0 : Number($('bBalPaid').value),
@@ -1324,7 +1327,7 @@ async function saveBooking(){
   let note = '';
   if (v.status === 'hold' && (v.deposit > 0 || comp)){ v.status = 'confirmed'; note = comp ? ' Complimentary, marked Confirmed.' : ' DP received, so it\'s now Confirmed.'; }
   const wasBal = S.editing ? balanceOf(S.editing) : null;
-  if (!comp && balanceOf(v) === 0 && v.amount > 0 && (wasBal === null || wasBal > 0)) v.balance_paid_at = new Date().toISOString();
+  if (!comp && v.balance_paid > 0 && num(S.editing?.balance_paid) !== v.balance_paid) v.balance_paid_at = new Date().toISOString();
   S.saving = true; $('bSave').disabled = true; $('bSave').textContent = 'Saving…';
   try{
     const file = comp ? null : $('bRcpt').files[0];
@@ -1380,8 +1383,8 @@ function renderReceipt(b){
     <table>
       ${b.is_comp ? `<tr class="tot"><td class="k">Complimentary</td><td class="n">${peso(0)}</td></tr>` : `
       ${money('Total amount', b.amount)}
-      ${num(b.deposit) ? `<tr><td class="k">Down payment${b.deposit_date ? ' (' + esc(fmtLong(b.deposit_date)) + ')' : ''}${b.deposit_ref ? '<br><span class="small">Ref: ' + esc(b.deposit_ref) + '</span>' : ''}</td><td class="n">${peso(b.deposit)}</td></tr>` : ''}
-      ${num(b.balance_paid) ? money('Balance paid', b.balance_paid) : ''}
+      ${num(b.deposit) ? `<tr><td class="k">Down payment${b.deposit_date ? '<br><span class="small">' + esc(fmtLong(b.deposit_date)) + '</span>' : ''}</td><td class="n">${peso(b.deposit)}<br><span class="small">Ref. no. <b>${esc(b.deposit_ref || '—')}</b></span></td></tr>` : ''}
+      ${num(b.balance_paid) ? `<tr><td class="k">Balance payment${b.balance_paid_at ? '<br><span class="small">' + esc(fmtLong(manilaDate(b.balance_paid_at))) + '</span>' : ''}</td><td class="n">${peso(b.balance_paid)}<br><span class="small">Ref. no. <b>${esc(b.balance_ref || '—')}</b></span></td></tr>` : ''}
       ${money('Total received', r.received, 'tot')}
       <tr><td class="k">${bal > 0 ? 'Remaining balance, due before check-out' : 'Remaining balance'}</td><td class="n"><b>${bal > 0 ? peso(bal) : 'Fully paid'}</b></td></tr>`}
     </table>
@@ -1394,8 +1397,8 @@ function receiptText(b){
     `Received from: ${r.payor}`, `Guest: ${b.guest_name}`, `Booking placed by: ${r.placedBy}`, `Date booked: ${r.booked}`,
     `Stay: ${r.stay}`, `Unit: ${r.u?.name || ''} (${r.type})`, r.pax ? `Guests: ${r.pax}` : '', '',
     b.is_comp ? 'Complimentary (no charge)' : [`Total: ${peso(b.amount)}`,
-      num(b.deposit) ? `DP: ${peso(b.deposit)}${b.deposit_date ? ' on ' + fmtLong(b.deposit_date) : ''}${b.deposit_ref ? ' (ref ' + b.deposit_ref + ')' : ''}` : '',
-      num(b.balance_paid) ? `Balance paid: ${peso(b.balance_paid)}` : '',
+      num(b.deposit) ? `DP: ${peso(b.deposit)}${b.deposit_date ? ' on ' + fmtLong(b.deposit_date) : ''} · Ref. no. ${b.deposit_ref || '—'}` : '',
+      num(b.balance_paid) ? `Balance paid: ${peso(b.balance_paid)}${b.balance_paid_at ? ' on ' + fmtLong(manilaDate(b.balance_paid_at)) : ''} · Ref. no. ${b.balance_ref || '—'}` : '',
       `Total received: ${peso(r.received)}`, bal > 0 ? `Remaining balance: ${peso(bal)} (please settle before check-out)` : 'Fully paid'].filter(Boolean).join('\n'),
     '', `Received by: ${S.me?.name || ''}`, 'Salamat po! 🌿'].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
