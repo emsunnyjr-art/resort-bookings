@@ -138,6 +138,37 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 .btype{font-size:10px;border-radius:5px;padding:1px 5px;margin-left:4px;background:#e7f2ef;color:var(--brand);white-space:nowrap}
 .btype.comp{background:#efe3fa;color:#5b2a86}
 .sheet.wide{max-width:760px}
+/* Airbnb-style month calendar */
+.calhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.calhead select{flex:1;min-width:180px}
+.vtog{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.vtog button{border:0;background:#fff;padding:7px 10px;font-size:12px;cursor:pointer}
+.vtog button.on{background:var(--brand);color:#fff}
+.mc{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mc .wds{display:grid;grid-template-columns:repeat(7,1fr);background:#fafbfa;border-bottom:1px solid var(--line)}
+.mc .wds div{font-size:11px;color:var(--mute);text-align:center;padding:6px 0}
+.mc .wk{position:relative;display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
+.mc .wk:last-child{border-bottom:0}
+.mc .dc{border-right:1px solid var(--line);padding:3px 4px;cursor:pointer;min-width:0;overflow:hidden}
+.mc .dc:nth-child(7n){border-right:0}
+.mc .dc.out{background:#fafbfa;cursor:default}
+.mc .dc.past{background:var(--past)}
+.mc .dc.sel{box-shadow:inset 0 0 0 2px var(--brand)}
+.mc .dn{font-size:12px;font-weight:700;display:inline-block;min-width:18px;text-align:center}
+.mc .dc.today .dn{background:var(--today);color:#fff;border-radius:999px;padding:0 5px}
+.mc .px{position:absolute;font-size:10px;color:var(--mute);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc .occ{float:right;font-size:10px;color:var(--mute)}
+.mc .gn{font-size:10px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px;padding:0 3px;margin-top:2px}
+.mc .gn.bk{background:var(--booked);color:var(--booked-ink)}.mc .gn.hd{background:var(--hold);color:var(--hold-ink)}.mc .gn.wk{background:#dff3e6;color:#1d6b3a}
+.mc .bar{position:absolute;height:18px;border-radius:9px;font-size:11px;font-weight:600;line-height:18px;padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+.mc .bar.bk{background:#e8604c;color:#fff}.mc .bar.hd{background:#f4c542;color:#4a3700}.mc .bar.bl{background:var(--blocked);color:#5b2a86}.mc .bar.cp{background:#8e6cc7;color:#fff}
+.mc .bar.cl{border-top-left-radius:0;border-bottom-left-radius:0}.mc .bar.cr{border-top-right-radius:0;border-bottom-right-radius:0}
+/* share sheet */
+.shgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.shbtn{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 4px;font-size:11.5px;cursor:pointer;color:var(--ink);text-decoration:none}
+.shbtn .ic{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px}
+.shbtn small{color:var(--mute);font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shText{min-height:140px;font-size:13px}
 .ar{font-size:13px;color:#111;background:#fff}
 .ar .hd{text-align:center;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:10px}
 .ar .hd .t{font-size:18px;font-weight:800;letter-spacing:.5px}
@@ -224,12 +255,17 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
         <button class="btn pri" id="btnNew">+ New booking</button>
         <div class="month">
           <button class="btn sm" id="mPrev" aria-label="Previous month">‹</button>
-          <b id="mLabel" role="button" tabindex="0" title="Open full month view"></b>
+          <b id="mLabel"></b>
           <button class="btn sm" id="mNext" aria-label="Next month">›</button>
           <button class="btn sm" id="mToday">Today</button>
         </div>
       </div>
-      <div class="calwrap" id="calWrap"><div class="spinner">Loading…</div></div>
+      <div class="calhead">
+        <select id="calUnit" aria-label="Show"></select>
+        <div class="vtog"><button id="vMonth" class="on">Month</button><button id="vTimeline">Timeline</button></div>
+      </div>
+      <div id="calWrap"><div class="spinner">Loading…</div></div>
+      <div id="calDay"></div>
       <div class="legend">
         <span><i class="sw" style="background:var(--free)"></i>Available</span>
         <span><i class="sw" style="background:var(--hold)"></i>On hold (no DP yet)</span>
@@ -237,7 +273,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
         <span><i class="sw" style="background:var(--blocked)"></i>Blocked by a section or whole-resort booking</span>
         <span>★ section / whole resort</span><span>☀ day use</span>
       </div>
-      <p class="small muted">Tap the month name to see the whole month. Tap a room name for details. Tap an empty day to book it. Tap a colored day to open the booking. Each column is a night (or the day, for day-use units).</p>
+      <p class="small muted">Pick a unit above to see its bookings as bars, or "All units" for a summary. Tap a day for details, an empty day to book, a bar to open the booking. "Timeline" shows every unit side by side.</p>
     </section>
 
     <!-- FIND DATES -->
@@ -254,7 +290,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
       </div>
       <div id="fResult"></div>
       <div class="card">
-        <div class="bar" style="margin-bottom:4px"><b style="flex:1">Free dates this month</b><button class="btn sm" id="fCopy">Copy for Messenger</button></div>
+        <div class="bar" style="margin-bottom:4px"><b style="flex:1">Free dates this month</b><button class="btn sm" id="fCopy">Share free dates</button></div>
         <p class="small muted" style="margin-top:0">Uses the month shown in Calendar and the resort selected above.</p>
         <div id="fMonth"></div>
       </div>
@@ -357,7 +393,11 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
     <div class="small muted" id="bNights"></div>
     <div class="grid2">
       <div><label for="bGuest">Guest name *</label><input id="bGuest" type="text" autocomplete="off"></div>
-      <div><label for="bPhone">Phone / FB name</label><input id="bPhone" type="text" autocomplete="off"></div>
+      <div><label for="bPhone">Mobile no.</label><input id="bPhone" type="tel" placeholder="0917 123 4567" autocomplete="off"></div>
+    </div>
+    <div class="grid2">
+      <div><label for="bMsgr">Messenger / FB username</label><input id="bMsgr" type="text" placeholder="e.g. juan.delacruz or FB link" autocomplete="off"></div>
+      <div><label for="bEmail">Email</label><input id="bEmail" type="email" placeholder="guest@email.com" autocomplete="off"></div>
     </div>
     <div class="grid2">
       <div><label for="bBookedBy">Booking placed by</label><input id="bBookedBy" type="text" placeholder="Same as guest" autocomplete="off"></div>
@@ -405,7 +445,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
           <button class="btn" id="bMarkPaid" type="button" style="width:100%;margin-top:8px">Mark fully paid</button></div>
       </div>
       <div class="balline" id="bBal"></div>
-      <button class="btn sm" id="bCopyMsg" type="button" style="margin-top:8px">Copy balance reminder for guest</button>
+      <button class="btn sm" id="bCopyMsg" type="button" style="margin-top:8px">Send balance reminder</button>
     </div>
     <label for="bSource">Source</label>
     <select id="bSource"></select>
@@ -415,6 +455,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
     <div class="actions">
       <button class="btn pri grow" id="bSave">Save</button>
       <button class="btn hidden" id="bAck">Receipt</button>
+      <button class="btn hidden" id="bShare">Send to guest</button>
       <button class="btn" id="bClose">Close</button>
       <button class="btn warn hidden" id="bDel">Delete</button>
     </div>
@@ -427,7 +468,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
     <div class="ar" id="rBody"></div>
     <div class="actions noprint">
       <button class="btn pri grow" id="rPrint">Print / Save PDF</button>
-      <button class="btn" id="rCopy">Copy text</button>
+      <button class="btn" id="rCopy">Send / share</button>
       <button class="btn" id="rClose">Close</button>
     </div>
     <p class="small muted noprint" style="margin-bottom:0">On iPhone: tap Print / Save PDF, then share the preview to Messenger or Files.</p>
@@ -447,6 +488,19 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
   </div>
 </div>
 
+<!-- SHARE SHEET -->
+<div class="modal hidden" id="shModal">
+  <div class="sheet">
+    <h2 id="shTitle">Send</h2>
+    <div class="small muted" id="shTo"></div>
+    <div class="shgrid" id="shGrid"></div>
+    <label for="shText">Message (you can edit it)</label>
+    <textarea id="shText"></textarea>
+    <p class="small muted" id="shNote">Messenger, Business Suite and Telegram can't receive text from another app, so the message is copied first: just paste it in the chat.</p>
+    <div class="actions"><button class="btn" id="shCopy">Copy</button><button class="btn" id="shClose">Close</button></div>
+  </div>
+</div>
+
 <div id="toast" class="hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -462,6 +516,7 @@ const SOURCES = ['FB post','IG post','FB/IG ad','Messenger/DM','Walk-in','Referr
 
 /* ================= STATE ================= */
 const S = {
+  calUnit: 'all', calView: 'month', calSel: null, share: null,
   sources: [], btype: 'overnight', amtTouched: false, mvMonth: null, mvSel: null,
   sb: null, user: null, me: null,          // me = staff row
   props: [], units: [], bookings: [], staff: [],
@@ -664,7 +719,7 @@ function subscribe(){
 /* ================= RENDER ================= */
 function renderAll(){
   $('mLabel').textContent = fmtMonth(S.month);
-  if (S.tab === 'cal'){ renderToday(); renderCal(); }
+  if (S.tab === 'cal'){ renderToday(); renderCalUnitPicker(); if (S.calView === 'month') renderMonthCal(); else { renderCal(); $('calDay').innerHTML = ''; } }
   if (S.tab === 'find') renderFindMonth();
   if (S.tab === 'list') renderList();
   if (S.tab === 'set') renderSettings();
@@ -677,7 +732,7 @@ function renderPropChips(){
 function renderCal(){
   const days = monthDays(S.month), today = todayISO();
   const units = activeUnits();
-  if (!units.length){ $('calWrap').innerHTML = '<div class="spinner">No units yet. Add them in Settings.</div>'; return; }
+  if (!units.length){ $('calWrap').innerHTML = '<div class="calwrap"><div class="spinner">No units yet. Add them in Settings.</div></div>'; return; }
   let h = '<table class="cal"><thead><tr><th class="unit">Unit</th>';
   for (const d of days) h += `<th class="${d===today?'today':''}"><span class="dow">${dow(d)}</span>${Number(d.slice(8))}</th>`;
   h += '</tr></thead><tbody>';
@@ -718,11 +773,11 @@ function renderCal(){
     h += '</tr>';
   }
   h += '</tbody></table>';
-  $('calWrap').innerHTML = h;
+  $('calWrap').innerHTML = '<div class="calwrap" id="tlScroll">' + h + '</div>';
   // scroll today into view
   if (S.month === today.slice(0,7)){
-    const th = $('calWrap').querySelector('th.today');
-    if (th) $('calWrap').scrollLeft = Math.max(0, th.offsetLeft - 160);
+    const th = $('tlScroll').querySelector('th.today');
+    if (th) $('tlScroll').scrollLeft = Math.max(0, th.offsetLeft - 160);
   }
 }
 const num = x => Number(x) || 0;
@@ -764,7 +819,7 @@ function renderToday(){
     return `<div class="due-item"><div class="main" data-open="${b.id}"><b>${esc(b.guest_name)}</b><span class="tag ${cls}">${tag}</span>
       <div class="small muted">${esc(u.name)} · out ${fmtDate(departDate(b, u))} ${fmtTime(outTime(b, u))}</div>
       <div class="small">${withCopy ? 'Balance <b>' + peso(balanceOf(b)) + '</b>' + (num(b.deposit) ? ' · DP ' + peso(b.deposit) : ' · no DP') : 'Check-in ' + fmtDate(b.check_in) + ' ' + fmtTime(inTime(b, u))}</div></div>
-      ${withCopy ? `<button class="btn sm" data-remind="${b.id}">Copy reminder</button>` : ''}</div>`;
+      ${withCopy ? `<button class="btn sm" data-remind="${b.id}">Send reminder</button>` : ''}</div>`;
   };
   let h = '<div class="card today">';
   if (collect.length){
@@ -780,6 +835,93 @@ function renderToday(){
     h += noDP.map(b => row(b, b.check_in === today ? 'Today' : fmtDate(b.check_in), 'amber', false)).join('');
   }
   $('todayBox').innerHTML = h + '</div>';
+}
+
+/* ---------- Airbnb-style month calendar ---------- */
+function renderCalUnitPicker(){
+  const units = scopedUnits().sort((a,b) => a.property_id - b.property_id || a.sort - b.sort);
+  if (S.calUnit !== 'all' && !units.some(u => u.id === S.calUnit)) S.calUnit = 'all';
+  let h = `<option value="all">All units: summary</option>`;
+  for (const p of S.props){
+    const list = units.filter(u => u.property_id === p.id); if (!list.length) continue;
+    h += `<optgroup label="${esc(p.name)}">` + list.map(u => `<option value="${u.id}" ${S.calUnit === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('') + '</optgroup>';
+  }
+  $('calUnit').innerHTML = h;
+  if (S.calUnit === 'all') $('calUnit').value = 'all';
+  $('vMonth').classList.toggle('on', S.calView === 'month'); $('vTimeline').classList.toggle('on', S.calView === 'timeline');
+}
+function monthWeeks(ym){
+  const days = monthDays(ym), first = new Date(ym + '-01T00:00:00Z').getUTCDay();
+  const cells = Array(first).fill(null).concat(days);
+  while (cells.length % 7) cells.push(null);
+  const weeks = []; for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+const firstName = n => String(n).trim().split(/\s+/)[0];
+function renderMonthCal(){
+  const today = todayISO(), weeks = monthWeeks(S.month);
+  if (!S.calSel || S.calSel.slice(0,7) !== S.month) S.calSel = S.month === today.slice(0,7) ? today : S.month + '-01';
+  let h = '<div class="mc"><div class="wds">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div>${d}</div>`).join('') + '</div>';
+  const unit = S.calUnit === 'all' ? null : unitById(S.calUnit);
+  for (const wk of weeks){
+    if (!unit || unit.unlimited){
+      h += '<div class="wk">' + wk.map(d => d ? summaryCell(d, today, unit) : '<div class="dc out"></div>').join('') + '</div>';
+      continue;
+    }
+    // one unit: bars spanning the nights, Airbnb style
+    const segs = [];
+    const inWeek = d => d && wk.includes(d);
+    const seen = new Set();
+    for (let i = 0; i < 7; i++){
+      const d = wk[i]; if (!d) continue;
+      const o = occupants(unit, d);
+      for (const b of [...o.direct, ...o.via]){
+        const key = b.id + '@' + wk.find(Boolean);
+        if (seen.has(key)) continue; seen.add(key);
+        const bu = unitById(b.unit_id), same = sameDay(b, bu);
+        const nights = same ? [b.check_in] : []; if (!same) for (let x = b.check_in; x < b.check_out; x = addDays(x, 1)) nights.push(x);
+        const idx = nights.filter(inWeek).map(x => wk.indexOf(x));
+        if (!idx.length) continue;
+        segs.push({b, direct: b.unit_id === unit.id, start: Math.min(...idx), end: Math.max(...idx),
+          cutL: nights[0] < wk.find(Boolean), cutR: nights[nights.length - 1] > wk[6 - [...wk].reverse().findIndex(Boolean)]});
+      }
+    }
+    segs.sort((a, b) => a.start - b.start || b.end - a.end);
+    const lanes = [];
+    for (const sg of segs){ let l = 0; while (lanes[l] && lanes[l] >= sg.start) l++; lanes[l] = sg.end; sg.lane = l; }
+    const height = Math.max(70, 24 + lanes.length * 21 + 16);
+    h += `<div class="wk" style="min-height:${height}px">`;
+    h += wk.map((d, i) => {
+      if (!d) return `<div class="dc out" style="min-height:${height}px"></div>`;
+      const busy = occupant(unit, d);
+      const price = !busy && d >= today && unit.rate ? `<span class="px" style="left:${i / 7 * 100}%;width:${100/7}%;bottom:3px;text-align:center">${peso(unit.rate).replace('.00','')}</span>` : '';
+      return `<div class="dc ${d < today ? 'past' : ''} ${d === today ? 'today' : ''} ${d === S.calSel ? 'sel' : ''}" data-cd="${d}" style="min-height:${height}px"><span class="dn">${Number(d.slice(8))}</span></div>${price}`;
+    }).join('');
+    for (const sg of segs){
+      const b = sg.b, cls = !sg.direct ? 'bl' : b.is_comp ? 'cp' : b.status === 'hold' ? 'hd' : 'bk';
+      const label = sg.direct ? `${firstName(b.guest_name)}${btypeOf(b) !== 'overnight' ? ' · ' + TYPE_LABEL[btypeOf(b)] : ''}` : `Blocked · ${unitById(b.unit_id)?.name}`;
+      const left = (sg.start / 7 * 100), width = ((sg.end - sg.start + 1) / 7 * 100);
+      h += `<div class="bar ${cls} ${sg.cutL ? 'cl' : ''} ${sg.cutR ? 'cr' : ''}" data-open="${b.id}" style="left:calc(${left}% + 3px);width:calc(${width}% - 6px);top:${24 + sg.lane * 21}px" title="${esc(b.guest_name)}">${esc(label)}</div>`;
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  $('calWrap').innerHTML = h;
+  renderDayPanel($('calDay'), S.calSel, 'calNew');
+}
+function summaryCell(d, today, unit){
+  let inner = '';
+  if (unit && unit.unlimited){
+    const w = walkinsOn(unit, d), pax = w.reduce((t, b) => t + paxOf(b), 0);
+    if (w.length) inner = `<div class="gn wk">${pax} pax</div><div class="gn wk">${w.length} group${w.length > 1 ? 's' : ''}</div>`;
+  } else {
+    const inf = dayInfo(d);
+    const list = [...inf.arriving, ...inf.staying, ...inf.sameday];
+    inner = `<span class="occ">${inf.busy.length}/${inf.rooms.length}</span>` + list.slice(0, 3).map(b => `<div class="gn ${b.status === 'hold' ? 'hd' : 'bk'}">${esc(firstName(b.guest_name))}</div>`).join('')
+      + (list.length > 3 ? `<div class="gn" style="color:var(--mute)">+${list.length - 3}</div>` : '')
+      + (inf.walkins.length ? `<div class="gn wk">Walk-in ${inf.walkins.reduce((t, b) => t + paxOf(b), 0)}</div>` : '');
+  }
+  return `<div class="dc ${d < today ? 'past' : ''} ${d === today ? 'today' : ''} ${d === S.calSel ? 'sel' : ''}" data-cd="${d}" style="min-height:74px"><span class="dn">${Number(d.slice(8))}</span>${inner}</div>`;
 }
 
 /* ---------- Full month view (tap the month name) ---------- */
@@ -829,8 +971,9 @@ function renderMonthView(){
   $('mvGrid').innerHTML = h;
   renderMonthDay();
 }
-function renderMonthDay(){
-  const d = S.mvSel; if (!d){ $('mvDay').innerHTML = ''; return; }
+function renderMonthDay(){ renderDayPanel($('mvDay'), S.mvSel, 'mvNew'); }
+function renderDayPanel(el, d, newId){
+  if (!d){ el.innerHTML = ''; return; }
   const inf = dayInfo(d);
   const line = (b, extra) => {
     const u = unitById(b.unit_id);
@@ -845,8 +988,8 @@ function renderMonthDay(){
   h += sec('Day tour / Evening', inf.sameday, (b, u) => fmtTime(inTime(b, u)) + '–' + fmtTime(outTime(b, u)));
   h += sec(`Walk-ins · ${wpax} pax`, inf.walkins, b => paxOf(b) + ' pax');
   h += `<div class="dsec"><h4>Free tonight (${inf.free.length})</h4><div class="small">${inf.free.length ? inf.free.map(u => esc(u.name)).join(' · ') : 'Fully booked'}</div></div>`;
-  h += `<div class="actions"><button class="btn pri grow" id="mvNew">+ Booking on ${fmtDate(d)}</button></div></div>`;
-  $('mvDay').innerHTML = h;
+  h += `<div class="actions"><button class="btn pri grow" id="${newId}">+ Booking on ${fmtDate(d)}</button></div></div>`;
+  el.innerHTML = h;
 }
 
 /* ---------- Unit details (tap a room name) ---------- */
@@ -1029,9 +1172,7 @@ function copyMonthText(){
     t += '\n';
   }
   t += 'I-DM lang po para ma-reserve. 🌿';
-  const done = () => toast('Copied. Paste it in Messenger.');
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done));
-  else fallbackCopy(t, done);
+  openShare('Share free dates', t, null, 'Available dates ' + mon);
 }
 function fallbackCopy(t, done){
   const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
@@ -1267,6 +1408,9 @@ function openBooking(b, preset){
   $('bOut').value = b ? b.check_out : addDays(cin, 1);
   $('bGuest').value = b?.guest_name || '';
   $('bPhone').value = b?.phone || '';
+  $('bMsgr').value = b?.messenger || '';
+  $('bEmail').value = b?.email || '';
+  $('bShare').classList.toggle('hidden', isNew);
   $('bPax').value = b?.pax ?? '';
   $('bAdults').value = b?.adults ?? ''; $('bKids').value = b?.children ?? ''; $('bInf').value = b?.infants ?? '';
   $('bStatus').value = b?.status || (type === 'walkin' ? 'confirmed' : 'hold');
@@ -1336,7 +1480,7 @@ function syncPax(){
   refreshAmount(); updateBalance();
 }
 function formBooking(){
-  return { guest_name: $('bGuest').value.trim() || 'po', unit_id: Number($('bUnit').value), booking_type: S.btype, is_comp: $('bComp').checked,
+  return { phone: $('bPhone').value, messenger: $('bMsgr').value, email: $('bEmail').value, guest_name: $('bGuest').value.trim() || 'po', unit_id: Number($('bUnit').value), booking_type: S.btype, is_comp: $('bComp').checked,
     amount: $('bAmt').value, deposit: $('bDep').value, balance_paid: $('bBalPaid').value,
     check_in: $('bIn').value, check_out: $('bOut').value, check_out_time: $('bOutT').value };
 }
@@ -1369,6 +1513,8 @@ async function saveBooking(){
     check_out: same && $('bIn').value ? addDays($('bIn').value, 1) : $('bOut').value,
     guest_name: $('bGuest').value.trim(),
     phone: $('bPhone').value.trim() || null,
+    messenger: $('bMsgr').value.trim() || null,
+    email: $('bEmail').value.trim() || null,
     pax: int('bPax'),
     adults: type === 'walkin' ? int('bAdults') : null,
     children: type === 'walkin' ? int('bKids') : null,
@@ -1416,6 +1562,65 @@ async function saveBooking(){
   }catch(e){ err.textContent = friendlyError(e); err.classList.remove('hidden'); }
   finally{ S.saving = false; $('bSave').disabled = false; $('bSave').textContent = 'Save'; }
 }
+/* ---------- Send to guest: Messenger, SMS, Telegram, Viber, WhatsApp, Business Suite, Email ---------- */
+function phPhone(v){
+  const d = String(v || '').replace(/[^\d+]/g, '');
+  const m = d.match(/(?:\+?63|0)?(9\d{9})/);
+  return m ? '+63' + m[1] : (d.replace(/\D/g, '').length >= 7 ? d : '');
+}
+function msgrHandle(v){
+  const t = String(v || '').trim(); if (!t) return '';
+  const m = t.match(/(?:facebook\.com|fb\.com|m\.me|messenger\.com\/t)\/(?:profile\.php\?id=)?([A-Za-z0-9.\-_]+)/i);
+  if (m) return m[1];
+  return /^[A-Za-z0-9.\-_]{3,}$/.test(t) ? t : '';
+}
+function contactOf(b){
+  const email = (b?.email || '').trim() || ((b?.phone || '').match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [''])[0];
+  return { name: b?.guest_name || '', phone: phPhone(b?.phone), email, msgr: msgrHandle(b?.messenger) || msgrHandle(b?.phone) };
+}
+const SHARE_APPS = [
+  {id: 'messenger', label: 'Messenger', ic: 'M',  bg: '#0a7cff', copy: true,
+   url: (c, t) => c.msgr ? `https://m.me/${encodeURIComponent(c.msgr)}` : 'https://www.messenger.com/'},
+  {id: 'suite', label: 'Business Suite', ic: 'BS', bg: '#1877f2', copy: true, url: () => 'https://business.facebook.com/latest/inbox/all'},
+  {id: 'sms', label: 'SMS', ic: '✉', bg: '#34c759', url: (c, t) => `sms:${c.phone || ''}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(t)}`},
+  {id: 'viber', label: 'Viber', ic: 'V', bg: '#7360f2', url: (c, t) => `viber://forward?text=${encodeURIComponent(t)}`},
+  {id: 'whatsapp', label: 'WhatsApp', ic: 'W', bg: '#25d366', url: (c, t) => `https://wa.me/${(c.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`},
+  {id: 'telegram', label: 'Telegram', ic: 'T', bg: '#27a7e7', copy: true,
+   url: (c, t) => c.phone ? `https://t.me/${c.phone}` : `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(t)}`},
+  {id: 'email', label: 'Email', ic: '@', bg: '#ea4335', url: (c, t, subj) => `mailto:${encodeURIComponent(c.email || '')}?subject=${encodeURIComponent(subj || '')}&body=${encodeURIComponent(t)}`},
+  {id: 'more', label: 'More…', ic: '⋯', bg: '#8e8e93'}
+];
+function openShare(title, text, booking, subject){
+  const c = contactOf(booking);
+  S.share = {text, c, subject: subject || title};
+  $('shTitle').textContent = title;
+  const to = [c.name, c.phone, c.msgr && 'FB: ' + c.msgr, c.email].filter(Boolean);
+  $('shTo').textContent = booking ? (to.length > 1 ? 'To ' + to.join(' · ') : 'To ' + (c.name || 'guest') + ' (no phone, Messenger or email saved, so pick the chat yourself)') : 'Pick where to send it';
+  $('shText').value = text;
+  $('shGrid').innerHTML = SHARE_APPS.filter(a => a.id !== 'more' || navigator.share).map(a => {
+    const hint = a.id === 'sms' || a.id === 'whatsapp' || a.id === 'viber' ? c.phone : a.id === 'messenger' ? c.msgr : a.id === 'email' ? c.email : a.id === 'telegram' ? c.phone : '';
+    return `<button class="shbtn" data-app="${a.id}"><span class="ic" style="background:${a.bg}">${a.ic}</span>${a.label}<small>${esc(hint || '')}</small></button>`;
+  }).join('');
+  $('shModal').classList.remove('hidden');
+}
+async function doShare(id){
+  const a = SHARE_APPS.find(x => x.id === id); if (!a || !S.share) return;
+  const t = $('shText').value, c = S.share.c;
+  if (id === 'more'){ try{ await navigator.share({title: S.share.subject, text: t}); }catch(e){} return; }
+  if (a.copy){ copyText(t, 'Message copied. Paste it in the chat.'); }
+  const url = a.url(c, t, S.share.subject);
+  if (/^https?:/.test(url)) window.open(url, '_blank', 'noopener'); else location.href = url;
+}
+function confirmText(b){
+  const r = receiptData(b), bal = balanceOf(b);
+  const pay = b.is_comp ? 'Complimentary po ito, walang babayaran.'
+    : [`Total: ${peso(b.amount)}`, num(b.deposit) ? `DP received: ${peso(b.deposit)}${b.deposit_ref ? ' (ref ' + b.deposit_ref + ')' : ''}` : 'DP: wala pa',
+       bal > 0 ? `Balance: ${peso(bal)}, paki-settle po bago mag ${btypeOf(b) === 'overnight' ? 'check-out' : 'uwi'}.` : 'Fully paid na po.'].join('\n');
+  return `Hi ${b.guest_name}! ${b.status === 'hold' ? 'Naka-hold' : 'Confirmed'} na po ang booking ninyo sa ${r.p.name || ''}.\n\n`
+    + `Unit: ${r.u?.name || ''}\nDate: ${r.stay}\n${r.pax ? 'Guests: ' + r.pax + '\n' : ''}\n${pay}\n\n`
+    + (r.p.address ? `📍 ${r.p.address}\n` : '') + (r.p.contact ? `📞 ${r.p.contact}\n` : '') + 'Salamat po! 🌿';
+}
+
 /* ---------- Acknowledgment receipt ---------- */
 const arNo = b => b.ref_no ? 'AR-' + String(b.ref_no).padStart(5, '0') : 'AR-' + String(b.id).slice(0, 8).toUpperCase();
 const fmtLong = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', {month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
@@ -1530,6 +1735,16 @@ function bind(){
   $('mvNext').onclick = () => { S.mvMonth = shiftMonth(S.mvMonth, 1); S.mvSel = S.mvMonth + '-01'; S.month = S.mvMonth; loadBookings(false); };
   $('btnNew').onclick = () => openBooking(null);
   $('calWrap').onclick = e => {
+    const bar = e.target.closest('.mc [data-open]');
+    if (bar){ const b = S.bookings.find(x => x.id === bar.dataset.open); if (b) openBooking(b); return; }
+    const dc = e.target.closest('.mc [data-cd]');
+    if (dc){
+      const d = dc.dataset.cd, u = S.calUnit === 'all' ? null : unitById(S.calUnit);
+      if (u && !u.unlimited && !occupant(u, d) && S.calSel === d){ openBooking(null, {unit: u.id, date: d}); return; }   // 2nd tap on a free day books it
+      S.calSel = d; renderMonthCal();
+      if (u && !u.unlimited && !occupant(u, d)) toast('Tap again to book ' + u.name + ' on ' + fmtDate(d));
+      return;
+    }
     const uc = e.target.closest('td.unit[data-unit]');
     if (uc){ openUnitInfo(Number(uc.dataset.unit)); return; }
     const td = e.target.closest('td.d'); if (!td) return;
@@ -1587,10 +1802,10 @@ function bind(){
     const rest = Math.max(0, num($('bAmt').value) - num($('bDep').value));
     $('bBalPaid').value = rest ? rest : ''; updateBalance();
   };
-  $('bCopyMsg').onclick = () => copyText(reminderText(formBooking()), 'Reminder copied. Paste it in Messenger.');
+  $('bCopyMsg').onclick = () => { const f = formBooking(); openShare('Send balance reminder', reminderText(f), f, 'Balance reminder'); };
   $('todayBox').onclick = e => {
     const r = e.target.closest('[data-remind]');
-    if (r){ const b = S.bookings.find(x => x.id === r.dataset.remind); if (b) copyText(reminderText(b), 'Reminder copied. Paste it in Messenger.'); return; }
+    if (r){ const b = S.bookings.find(x => x.id === r.dataset.remind); if (b) openShare('Send balance reminder', reminderText(b), b, 'Balance reminder'); return; }
     const o = e.target.closest('[data-open]');
     if (o){ const b = S.bookings.find(x => x.id === o.dataset.open); if (b) openBooking(b); }
   };
@@ -1600,16 +1815,29 @@ function bind(){
   $('bClose').onclick = closeBooking;
   $('bDel').onclick = deleteBooking;
   $('bAck').onclick = openReceipt;
+  $('bShare').onclick = () => { const b = S.editing && S.bookings.find(x => x.id === S.editing.id); if (b) openShare('Send booking confirmation', confirmText(b), b, 'Booking confirmation'); };
+  $('shGrid').onclick = e => { const a = e.target.closest('[data-app]'); if (a) doShare(a.dataset.app); };
+  $('shCopy').onclick = () => copyText($('shText').value, 'Copied.');
+  $('shClose').onclick = () => $('shModal').classList.add('hidden');
+  $('shModal').onclick = e => { if (e.target === $('shModal')) $('shModal').classList.add('hidden'); };
+  $('calUnit').onchange = () => { const v = $('calUnit').value; S.calUnit = v === 'all' ? 'all' : Number(v); renderAll(); };
+  $('vMonth').onclick = () => { S.calView = 'month'; renderAll(); };
+  $('vTimeline').onclick = () => { S.calView = 'timeline'; renderAll(); };
+  $('calDay').onclick = e => {
+    const o = e.target.closest('[data-open]'); if (o){ const b = S.bookings.find(x => x.id === o.dataset.open); if (b) openBooking(b); return; }
+    if (e.target.id === 'calNew') openBooking(null, {date: S.calSel, unit: S.calUnit === 'all' ? undefined : S.calUnit});
+  };
   $('bRcpt').onchange = () => { const f = $('bRcpt').files[0]; if (f) scanReceipt(f, 'dp'); };
   $('bBalRcpt').onchange = () => { const f = $('bBalRcpt').files[0]; if (f) scanReceipt(f, 'bal'); };
   $('rClose').onclick = () => $('rModal').classList.add('hidden');
   $('rModal').onclick = e => { if (e.target === $('rModal')) $('rModal').classList.add('hidden'); };
   $('rPrint').onclick = () => window.print();
-  $('rCopy').onclick = () => S.receipt && copyText(receiptText(S.receipt), 'Receipt copied. Paste it in Messenger.');
+  $('rCopy').onclick = () => S.receipt && openShare('Send receipt', receiptText(S.receipt), S.receipt, 'Acknowledgment receipt ' + arNo(S.receipt));
   $('bDep').addEventListener('input', () => { if (num($('bDep').value) > 0 && !$('bDepDate').value) $('bDepDate').value = todayISO(); });
   $('bModal').onclick = e => { if (e.target === $('bModal')) closeBooking(); };
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (!$('shModal').classList.contains('hidden')){ $('shModal').classList.add('hidden'); return; }
     if (!$('rModal').classList.contains('hidden')){ $('rModal').classList.add('hidden'); return; }
     if (!$('bModal').classList.contains('hidden')){ closeBooking(); return; }
     $('uModal').classList.add('hidden'); $('mModal').classList.add('hidden');
