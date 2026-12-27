@@ -238,7 +238,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 <div id="appView" class="hidden">
   <header>
     <div class="row">
-      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v11</span></h1>
+      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v12</span></h1>
       <span class="who" id="whoAmI"></span>
       <button class="btn sm ghost" id="btnOut">Sign out</button>
     </div>
@@ -514,7 +514,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
     <div class="shgrid" id="shGrid"></div>
     <label for="shText">Message (you can edit it)</label>
     <textarea id="shText"></textarea>
-    <p class="small muted" id="shNote">Messenger, Business Suite and Telegram can't receive text from another app, so the message is copied first: just paste it in the chat.</p>
+    <p class="small muted" id="shNote">Opens the app on this phone, with the account already signed in there. With a Messenger username saved, it goes straight to that chat. Paste the message (it's copied for you). With no username, pick Messenger and the person in the share list, and the message is already typed in.</p>
     <div class="actions"><button class="btn" id="shCopy">Copy</button><button class="btn" id="shClose">Close</button></div>
   </div>
 </div>
@@ -1640,21 +1640,22 @@ function msgrHandle(v){
   const t = String(v || '').trim(); if (!t) return '';
   const m = t.match(/(?:facebook\.com|fb\.com|m\.me|messenger\.com\/t)\/(?:profile\.php\?id=)?([A-Za-z0-9.\-_]+)/i);
   if (m) return m[1];
-  return /^[A-Za-z0-9.\-_]{3,}$/.test(t) ? t : '';
+  return /^[A-Za-z0-9.\-_]{3,}$/.test(t) && /[A-Za-z]/.test(t) ? t : '';   // must have a letter, so phone numbers aren't taken as usernames
 }
 function contactOf(b){
   const email = (b?.email || '').trim() || ((b?.phone || '').match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [''])[0];
   return { name: b?.guest_name || '', phone: phPhone(b?.phone), email, msgr: msgrHandle(b?.messenger) || msgrHandle(b?.phone) };
 }
 const SHARE_APPS = [
+  // Messenger / Business Suite / Telegram open the phone's own app, signed in to whatever account is on the phone
   {id: 'messenger', label: 'Messenger', ic: 'M',  bg: '#0a7cff', copy: true,
-   url: (c, t) => c.msgr ? `https://m.me/${encodeURIComponent(c.msgr)}` : 'https://www.messenger.com/'},
+   url: (c) => c.msgr ? `https://m.me/${encodeURIComponent(c.msgr)}` : 'fb-messenger://', share: c => !c.msgr},
   {id: 'suite', label: 'Business Suite', ic: 'BS', bg: '#1877f2', copy: true, url: () => 'https://business.facebook.com/latest/inbox/all'},
   {id: 'sms', label: 'SMS', ic: '✉', bg: '#34c759', url: (c, t) => `sms:${c.phone || ''}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(t)}`},
   {id: 'viber', label: 'Viber', ic: 'V', bg: '#7360f2', url: (c, t) => `viber://forward?text=${encodeURIComponent(t)}`},
   {id: 'whatsapp', label: 'WhatsApp', ic: 'W', bg: '#25d366', url: (c, t) => `https://wa.me/${(c.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(t)}`},
   {id: 'telegram', label: 'Telegram', ic: 'T', bg: '#27a7e7', copy: true,
-   url: (c, t) => c.phone ? `https://t.me/${c.phone}` : `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(t)}`},
+   url: (c, t) => c.phone ? `https://t.me/${c.phone}` : `tg://msg?text=${encodeURIComponent(t)}`},
   {id: 'email', label: 'Email', ic: '@', bg: '#ea4335', url: (c, t, subj) => `mailto:${encodeURIComponent(c.email || '')}?subject=${encodeURIComponent(subj || '')}&body=${encodeURIComponent(t)}`},
   {id: 'more', label: 'More…', ic: '⋯', bg: '#8e8e93'}
 ];
@@ -1675,9 +1676,12 @@ async function doShare(id){
   const a = SHARE_APPS.find(x => x.id === id); if (!a || !S.share) return;
   const t = $('shText').value, c = S.share.c;
   if (id === 'more'){ try{ await navigator.share({title: S.share.subject, text: t}); }catch(e){} return; }
+  // No Messenger username saved: the phone's share sheet lets you pick Messenger and the person, with the message already typed
+  if (a.share && a.share(c) && navigator.share){ try{ await navigator.share({text: t}); return; }catch(e){ if (e.name === 'AbortError') return; } }
   if (a.copy){ copyText(t, 'Message copied. Paste it in the chat.'); }
   const url = a.url(c, t, S.share.subject);
-  if (/^https?:/.test(url)) window.open(url, '_blank', 'noopener'); else location.href = url;
+  // same-tab navigation lets iPhone / Android hand the link to the installed app (a new tab often stays in the browser)
+  setTimeout(() => { location.href = url; }, a.copy ? 250 : 0);
 }
 function confirmText(b){
   const r = receiptData(b), bal = balanceOf(b);
