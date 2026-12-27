@@ -60,6 +60,8 @@ td.d.hold{background:var(--hold);color:var(--hold-ink)}
 td.d.booked{background:var(--booked);color:var(--booked-ink)}
 td.d.blocked{background:var(--blocked)}
 td.d.start{font-weight:700}
+td.d.start{position:relative}
+td.d .gname{position:absolute;left:3px;top:50%;transform:translateY(-50%);z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;text-align:left;pointer-events:none}
 th.today{color:#fff;background:var(--today)!important}
 @media(min-width:700px){table.cal .unit{min-width:210px;max-width:260px}}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
@@ -93,6 +95,17 @@ table.set input[type=text],table.set input[type=number],table.set input[type=ema
 table.set input[type=checkbox]{width:auto}
 .scroll{overflow-x:auto}
 .spinner{padding:30px;text-align:center;color:var(--mute)}
+.paybox{background:#fafbfa;border:1px solid var(--line);border-radius:10px;padding:4px 10px 10px;margin-top:10px}
+.balline{margin-top:10px;font-weight:600}
+.balline.due{color:#b52b27}.balline.ok{color:#1d6b3a}
+.today{border-left:4px solid #d9534f}
+.today h3{margin:0 0 4px;font-size:14px}
+.due-item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.due-item:last-child{border-bottom:0}
+.due-item .main{flex:1;min-width:0;cursor:pointer}
+.tag{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
+.tag.red{background:#fdecea;color:#8a1f17}.tag.amber{background:var(--hold);color:var(--hold-ink)}.tag.gray{background:#eef0ee;color:#555}
+a.rlink{font-size:12px}
 </style>
 </head>
 <body>
@@ -153,6 +166,7 @@ table.set input[type=checkbox]{width:auto}
 
     <!-- CALENDAR -->
     <section id="tab-cal">
+      <div id="todayBox"></div>
       <div class="bar">
         <button class="btn pri" id="btnNew">+ New booking</button>
         <div class="month">
@@ -165,7 +179,7 @@ table.set input[type=checkbox]{width:auto}
       <div class="calwrap" id="calWrap"><div class="spinner">Loading…</div></div>
       <div class="legend">
         <span><i class="sw" style="background:var(--free)"></i>Available</span>
-        <span><i class="sw" style="background:var(--hold)"></i>On hold (no deposit yet)</span>
+        <span><i class="sw" style="background:var(--hold)"></i>On hold (no DP yet)</span>
         <span><i class="sw" style="background:var(--booked)"></i>Booked</span>
         <span><i class="sw" style="background:var(--blocked)"></i>Blocked by a section or whole-resort booking</span>
         <span>★ section / whole resort</span><span>☀ day use</span>
@@ -207,6 +221,7 @@ table.set input[type=checkbox]{width:auto}
           <option value="hold">On hold</option>
           <option value="confirmed">Confirmed</option>
           <option value="cancelled">Cancelled</option>
+          <option value="balance">With balance due</option>
         </select>
       </div>
       <div class="card" id="lBox"></div>
@@ -245,6 +260,10 @@ table.set input[type=checkbox]{width:auto}
       <div><label for="bIn">Check-in</label><input id="bIn" type="date"></div>
       <div><label for="bOut">Check-out</label><input id="bOut" type="date"></div>
     </div>
+    <div class="grid2">
+      <div><label for="bInT">Check-in time</label><input id="bInT" type="time"></div>
+      <div><label for="bOutT">Check-out time</label><input id="bOutT" type="time"></div>
+    </div>
     <div class="small muted" id="bNights"></div>
     <div class="grid2">
       <div><label for="bGuest">Guest name *</label><input id="bGuest" type="text" autocomplete="off"></div>
@@ -254,15 +273,28 @@ table.set input[type=checkbox]{width:auto}
       <div><label for="bPax">Pax</label><input id="bPax" type="number" min="1" inputmode="numeric"></div>
       <div><label for="bStatus">Status</label>
         <select id="bStatus">
-          <option value="hold">On hold (no deposit yet)</option>
+          <option value="hold">On hold (no DP yet)</option>
           <option value="confirmed">Confirmed</option>
           <option value="cancelled">Cancelled</option>
         </select>
       </div>
     </div>
-    <div class="grid2">
-      <div><label for="bAmt">Total amount ₱</label><input id="bAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
-      <div><label for="bDep">Deposit paid ₱</label><input id="bDep" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div class="paybox">
+      <div class="grid2">
+        <div><label for="bAmt">Total amount ₱</label><input id="bAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div><label for="bDep">Down payment (DP) ₱</label><input id="bDep" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      </div>
+      <div class="grid2">
+        <div><label for="bDepRef">DP reference no.</label><input id="bDepRef" type="text" placeholder="GCash / bank ref" autocomplete="off"></div>
+        <div><label for="bRcpt">DP receipt photo</label><input id="bRcpt" type="file" accept="image/*">
+          <a id="bRcptView" class="rlink hidden" target="_blank" rel="noopener">View saved receipt</a></div>
+      </div>
+      <div class="grid2">
+        <div><label for="bBalPaid">Balance paid at resort ₱</label><input id="bBalPaid" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn" id="bMarkPaid" type="button" style="width:100%">Mark fully paid</button></div>
+      </div>
+      <div class="balline" id="bBal"></div>
+      <button class="btn sm" id="bCopyMsg" type="button" style="margin-top:8px">Copy balance reminder for guest</button>
     </div>
     <label for="bSource">Source</label>
     <select id="bSource">
@@ -455,7 +487,7 @@ function subscribe(){
 /* ================= RENDER ================= */
 function renderAll(){
   $('mLabel').textContent = fmtMonth(S.month);
-  if (S.tab === 'cal') renderCal();
+  if (S.tab === 'cal'){ renderToday(); renderCal(); }
   if (S.tab === 'find') renderFindMonth();
   if (S.tab === 'list') renderList();
   if (S.tab === 'set') renderSettings();
@@ -484,7 +516,11 @@ function renderCal(){
       let cls = 'd' + (d < today ? ' past' : ''), txt = '', bid = '';
       if (o){
         bid = o.b.id;
-        if (o.direct){ cls += ' ' + (o.b.status === 'hold' ? 'hold' : 'booked'); if (o.b.check_in === d || d === days[0]){ cls += ' start'; txt = esc(initials(o.b.guest_name)); } }
+        if (o.direct){ cls += ' ' + (o.b.status === 'hold' ? 'hold' : 'booked'); if (o.b.check_in === d || d === days[0]){
+          cls += ' start';
+          const span = Math.max(1, Math.min(daysBetween(d, o.b.check_out), days.length - days.indexOf(d)));
+          txt = `<span class="gname" style="max-width:${span * 34 - 4}px">${esc(String(o.b.guest_name).trim().split(/\s+/)[0])}</span>`;
+        } }
         else cls += ' blocked';
       }
       h += `<td class="${cls}" data-u="${u.id}" data-d="${d}" data-b="${bid}" title="${o ? esc(o.b.guest_name) : 'Available'}">${txt}</td>`;
@@ -499,6 +535,83 @@ function renderCal(){
     if (th) $('calWrap').scrollLeft = Math.max(0, th.offsetLeft - 160);
   }
 }
+const num = x => Number(x) || 0;
+const balanceOf = b => Math.max(0, Math.round((num(b.amount) - num(b.deposit) - num(b.balance_paid)) * 100) / 100);
+const hhmm = t => t ? String(t).slice(0,5) : '';
+function fmtTime(t){
+  if (!t) return '';
+  let [h, m] = String(t).split(':').map(Number);
+  if (h === 12 && m === 0) return '12:00 NN';
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  return `${h}:${String(m).padStart(2,'0')} ${ap}`;
+}
+const outTime = (b, u) => b.check_out_time || u?.default_check_out || '12:00';
+const inTime  = (b, u) => b.check_in_time  || u?.default_check_in  || '14:00';
+const departDate = (b, u) => u?.day_use ? b.check_in : b.check_out;   // day use leaves the same day
+function reminderText(b){
+  const u = unitById(b.unit_id), p = propById(u?.property_id);
+  return `Hi ${b.guest_name}! Paalala lang po: ang balance ninyo ay ${peso(balanceOf(b))} para sa ${u?.name} (${p?.name}). `
+    + `Paki-settle po bago mag check-out sa ${fmtDate(departDate(b, u))}, ${fmtTime(outTime(b, u))}. Salamat po! 🌿`;
+}
+function copyText(t, msg){
+  const done = () => toast(msg || 'Copied.');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done));
+  else fallbackCopy(t, done);
+}
+
+/* ---------- Today: balances to collect, holds without DP ---------- */
+function renderToday(){
+  const today = todayISO(), tomorrow = addDays(today, 1), in3 = addDays(today, 3);
+  const scope = b => { const u = unitById(b.unit_id); return u && (S.prop === 'all' || u.property_id === S.prop); };
+  const active = S.bookings.filter(b => b.status !== 'cancelled' && scope(b));
+  const collect = active.filter(b => balanceOf(b) > 0 && b.check_in <= tomorrow)
+    .sort((a,b) => departDate(a, unitById(a.unit_id)).localeCompare(departDate(b, unitById(b.unit_id))));
+  const noDP = active.filter(b => b.status === 'hold' && num(b.deposit) === 0 && b.check_in >= today && b.check_in <= in3)
+    .sort((a,b) => a.check_in.localeCompare(b.check_in));
+  if (!collect.length && !noDP.length){ $('todayBox').innerHTML = ''; return; }
+  const row = (b, tag, cls, withCopy) => {
+    const u = unitById(b.unit_id);
+    return `<div class="due-item"><div class="main" data-open="${b.id}"><b>${esc(b.guest_name)}</b><span class="tag ${cls}">${tag}</span>
+      <div class="small muted">${esc(u.name)} · out ${fmtDate(departDate(b, u))} ${fmtTime(outTime(b, u))}</div>
+      <div class="small">${withCopy ? 'Balance <b>' + peso(balanceOf(b)) + '</b>' + (num(b.deposit) ? ' · DP ' + peso(b.deposit) : ' · no DP') : 'Check-in ' + fmtDate(b.check_in) + ' ' + fmtTime(inTime(b, u))}</div></div>
+      ${withCopy ? `<button class="btn sm" data-remind="${b.id}">Copy reminder</button>` : ''}</div>`;
+  };
+  let h = '<div class="card today">';
+  if (collect.length){
+    h += `<h3>Collect balance before check-out (${collect.length})</h3>`;
+    h += collect.map(b => {
+      const d = departDate(b, unitById(b.unit_id));
+      const [tag, cls] = d < today ? ['Overdue', 'red'] : d === today ? ['Check-out today', 'red'] : b.check_in > today ? ['Arrives tomorrow', 'gray'] : ['In-house', 'amber'];
+      return row(b, tag, cls, true);
+    }).join('');
+  }
+  if (noDP.length){
+    h += `<h3 style="margin-top:10px">On hold, no DP yet, arriving in 3 days (${noDP.length})</h3>`;
+    h += noDP.map(b => row(b, b.check_in === today ? 'Today' : fmtDate(b.check_in), 'amber', false)).join('');
+  }
+  $('todayBox').innerHTML = h + '</div>';
+}
+
+/* ---------- Receipt photo: shrink on the phone, then upload ---------- */
+async function shrinkImage(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not read that photo. Try a screenshot or JPG.')); i.src = url; });
+    const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadReceipt(file){
+  const blob = await shrinkImage(file);
+  const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+  const path = `${todayISO().slice(0,7)}/${id}.jpg`;
+  const {error} = await S.sb.storage.from('receipts').upload(path, blob, {contentType: 'image/jpeg', upsert: false});
+  if (error) throw new Error('Receipt upload failed: ' + friendlyError(error));
+  return path;
+}
+
 const initials = n => String(n).trim().split(/\s+/).slice(0,2).map(w => w[0]).join('').toUpperCase();
 
 function renderFindResult(){
@@ -584,7 +697,7 @@ function renderList(){
     const u = unitById(b.unit_id);
     if (!u) return false;
     if (S.prop !== 'all' && u.property_id !== S.prop) return false;
-    if (st === 'active' ? b.status === 'cancelled' : b.status !== st) return false;
+    if (st === 'active' ? b.status === 'cancelled' : st === 'balance' ? (b.status === 'cancelled' || balanceOf(b) <= 0) : b.status !== st) return false;
     if (when === 'up' && b.check_out <= today) return false;
     if (when === 'past' && b.check_out > today) return false;
     if (q && !`${b.guest_name} ${b.phone||''} ${b.notes||''} ${u.name}`.toLowerCase().includes(q)) return false;
@@ -593,11 +706,12 @@ function renderList(){
   rows.sort((a,b) => when === 'past' ? b.check_in.localeCompare(a.check_in) : a.check_in.localeCompare(b.check_in));
   if (!rows.length){ $('lBox').innerHTML = '<p class="muted" style="margin:0">No bookings match. (Shows bookings from 2 months before to 14 months after the Calendar month.)</p>'; return; }
   $('lBox').innerHTML = rows.map(b => {
-    const u = unitById(b.unit_id), n = daysBetween(b.check_in, b.check_out), bal = (Number(b.amount)||0) - (Number(b.deposit)||0);
+    const u = unitById(b.unit_id), n = daysBetween(b.check_in, b.check_out), bal = balanceOf(b);
     return `<div class="item" data-open="${b.id}">
       <div class="main"><b>${esc(b.guest_name)}</b> <span class="small muted">${b.pax ? esc(b.pax)+' pax' : ''}</span>
         <div class="small">${esc(propById(u.property_id)?.name)} · ${esc(u.name)}</div>
-        <div class="small muted">${fmtDate(b.check_in)} → ${fmtDate(b.check_out)} · ${n} night${n>1?'s':''}${b.amount ? ' · '+peso(b.amount)+(bal>0?' (bal '+peso(bal)+')':' paid') : ''}</div></div>
+        <div class="small muted">${fmtDate(b.check_in)} ${fmtTime(inTime(b,u))} → ${fmtDate(departDate(b,u))} ${fmtTime(outTime(b,u))}${u.day_use ? '' : ' · '+n+' night'+(n>1?'s':'')}</div>
+        ${b.amount ? `<div class="small">Total ${peso(b.amount)} · DP ${peso(b.deposit)}${b.deposit_receipt ? ' 📎' : ''} · ${bal > 0 ? '<b style="color:#b52b27">Bal '+peso(bal)+'</b>' : '<span style="color:#1d6b3a">Fully paid</span>'}</div>` : ''}</div>
       <span class="pill ${b.status}">${b.status === 'hold' ? 'On hold' : b.status}</span></div>`;
   }).join('');
 }
@@ -605,13 +719,15 @@ function renderList(){
 /* ================= SETTINGS (owner) ================= */
 async function renderSettings(){
   const pOpts = pid => S.props.map(p => `<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.name)}</option>`).join('');
-  $('uTable').innerHTML = '<tr><th>Resort</th><th>Unit name</th><th>Pax</th><th>Rate ₱</th><th>Day use</th><th>Uses</th><th>Active</th><th>Order</th></tr>' +
+  $('uTable').innerHTML = '<tr><th>Resort</th><th>Unit name</th><th>Pax</th><th>Rate ₱</th><th>Day use</th><th>In</th><th>Out</th><th>Uses</th><th>Active</th><th>Order</th></tr>' +
     S.units.slice().sort((a,b)=>a.property_id-b.property_id||a.sort-b.sort).map(u => `<tr data-uid="${u.id}">
       <td><select data-f="property_id">${pOpts(u.property_id)}</select></td>
       <td><input type="text" data-f="name" value="${esc(u.name)}" style="min-width:150px"></td>
       <td><input type="number" data-f="capacity" value="${u.capacity ?? ''}" style="width:60px"></td>
       <td><input type="number" data-f="rate" value="${u.rate ?? ''}" style="width:80px"></td>
       <td><input type="checkbox" data-f="day_use" ${u.day_use?'checked':''}></td>
+      <td><input type="time" data-f="default_check_in" value="${hhmm(u.default_check_in) || '14:00'}" style="width:105px"></td>
+      <td><input type="time" data-f="default_check_out" value="${hhmm(u.default_check_out) || '12:00'}" style="width:105px"></td>
       <td><input type="text" data-f="spaces" value="${esc((u.spaces||[]).join(', '))}" style="min-width:140px" placeholder="e.g. R1"></td>
       <td><input type="checkbox" data-f="active" ${u.active?'checked':''}></td>
       <td><input type="number" data-f="sort" value="${u.sort}" style="width:50px"></td></tr>`).join('');
@@ -633,6 +749,8 @@ function addUnitRow(){
     <td><input type="number" data-f="capacity" style="width:60px"></td>
     <td><input type="number" data-f="rate" style="width:80px"></td>
     <td><input type="checkbox" data-f="day_use"></td>
+    <td><input type="time" data-f="default_check_in" value="14:00" style="width:105px"></td>
+    <td><input type="time" data-f="default_check_out" value="12:00" style="width:105px"></td>
     <td><input type="text" data-f="spaces" style="min-width:140px" placeholder="e.g. R1"></td>
     <td><input type="checkbox" data-f="active" checked></td>
     <td><input type="number" data-f="sort" value="99" style="width:50px"></td>`;
@@ -652,6 +770,8 @@ async function saveUnits(){
         else if (el.type === 'number' || f === 'property_id') v[f] = el.value === '' ? null : Number(el.value);
         else v[f] = el.value.trim();
       });
+      if (!v.default_check_in) v.default_check_in = '14:00';
+      if (!v.default_check_out) v.default_check_out = '12:00';
       if (!v.name) continue;
       if (v.sort === null) v.sort = 0;
       const res = tr.dataset.uid === 'new'
@@ -703,11 +823,24 @@ function openBooking(b, preset){
   $('bStatus').value = b?.status || 'hold';
   $('bAmt').value = b?.amount ?? (unitById(unitId)?.rate ?? '');
   $('bDep').value = b?.deposit ?? '';
+  const u0 = unitById(unitId);
+  $('bInT').value = hhmm(b ? inTime(b, u0) : (u0?.default_check_in || '14:00'));
+  $('bOutT').value = hhmm(b ? outTime(b, u0) : (u0?.default_check_out || '12:00'));
+  $('bDepRef').value = b?.deposit_ref || '';
+  $('bBalPaid').value = b && num(b.balance_paid) ? b.balance_paid : '';
+  $('bRcpt').value = '';
+  $('bRcptView').classList.add('hidden');
+  if (b?.deposit_receipt){
+    S.sb.storage.from('receipts').createSignedUrl(b.deposit_receipt, 3600).then(({data}) => {
+      if (data?.signedUrl && S.editing?.id === b.id){ $('bRcptView').href = data.signedUrl; $('bRcptView').classList.remove('hidden'); }
+    });
+  }
   $('bSource').value = b?.source || '';
   $('bNotes').value = b?.notes || '';
   $('bDel').classList.toggle('hidden', isNew || S.me.role !== 'owner');
   $('bErr').classList.add('hidden');
   updateNights();
+  updateBalance();
   $('bModal').classList.remove('hidden');
   if (isNew) setTimeout(() => $('bGuest').focus(), 50);
 }
@@ -719,6 +852,21 @@ function updateNights(){
   const a = $('bIn').value, b = $('bOut').value;
   const n = a && b ? daysBetween(a, b) : 0;
   $('bNights').textContent = u?.day_use ? 'Day use' : (n > 0 ? `${n} night${n>1?'s':''}` : 'Check-out must be after check-in');
+}
+function formBooking(){
+  return { guest_name: $('bGuest').value.trim() || 'po', unit_id: Number($('bUnit').value),
+    amount: $('bAmt').value, deposit: $('bDep').value, balance_paid: $('bBalPaid').value,
+    check_in: $('bIn').value, check_out: $('bOut').value, check_out_time: $('bOutT').value };
+}
+function updateBalance(){
+  const f = formBooking(), bal = balanceOf(f), u = unitById(f.unit_id), el = $('bBal');
+  if (!num(f.amount)){ el.textContent = 'Enter the total amount to track the balance.'; el.className = 'balline'; $('bCopyMsg').classList.add('hidden'); return; }
+  const over = num(f.deposit) + num(f.balance_paid) - num(f.amount);
+  if (over > 0.004){ el.textContent = `Payments are ${peso(over)} more than the total.`; el.className = 'balline due'; $('bCopyMsg').classList.add('hidden'); return; }
+  if (bal > 0){
+    el.textContent = `Balance ${peso(bal)}: collect before check-out ${f.check_in ? fmtDate(departDate(f, u)) : ''} ${fmtTime(f.check_out_time)}`;
+    el.className = 'balline due'; $('bCopyMsg').classList.remove('hidden');
+  } else { el.textContent = 'Fully paid'; el.className = 'balline ok'; $('bCopyMsg').classList.add('hidden'); }
 }
 function onCheckInChange(){
   const a = $('bIn').value, b = $('bOut').value;
@@ -736,22 +884,33 @@ async function saveBooking(){
     pax: $('bPax').value === '' ? null : Math.round(Number($('bPax').value)),
     amount: $('bAmt').value === '' ? 0 : Number($('bAmt').value),
     deposit: $('bDep').value === '' ? 0 : Number($('bDep').value),
+    deposit_ref: $('bDepRef').value.trim() || null,
+    balance_paid: $('bBalPaid').value === '' ? 0 : Number($('bBalPaid').value),
+    check_in_time: $('bInT').value || null,
+    check_out_time: $('bOutT').value || null,
     status: $('bStatus').value,
     source: $('bSource').value || null,
     notes: $('bNotes').value.trim() || null
   };
   const bad = !v.unit_id ? 'Pick a unit.' : !v.check_in || !v.check_out ? 'Pick the dates.' : v.check_out <= v.check_in ? 'Check-out must be after check-in.'
-    : !v.guest_name ? 'Guest name is required.' : [v.amount, v.deposit].some(x => !isFinite(x) || x < 0) ? 'Amounts must be 0 or more.'
+    : !v.guest_name ? 'Guest name is required.' : [v.amount, v.deposit, v.balance_paid].some(x => !isFinite(x) || x < 0) ? 'Amounts must be 0 or more.'
+    : v.deposit + v.balance_paid - v.amount > 0.004 ? 'Payments are more than the total amount.'
     : v.pax !== null && (!isFinite(v.pax) || v.pax < 1) ? 'Pax must be 1 or more.' : null;
   if (bad){ err.textContent = bad; err.classList.remove('hidden'); return; }
+  let note = '';
+  if (v.status === 'hold' && v.deposit > 0){ v.status = 'confirmed'; note = ' DP received, so it\'s now Confirmed.'; }
+  const wasBal = S.editing ? balanceOf(S.editing) : null;
+  if (balanceOf(v) === 0 && v.amount > 0 && (wasBal === null || wasBal > 0)) v.balance_paid_at = new Date().toISOString();
   S.saving = true; $('bSave').disabled = true; $('bSave').textContent = 'Saving…';
   try{
+    const file = $('bRcpt').files[0];
+    if (file){ $('bSave').textContent = 'Uploading receipt…'; v.deposit_receipt = await uploadReceipt(file); $('bSave').textContent = 'Saving…'; }
     const res = S.editing
       ? await S.sb.from('bookings').update(v).eq('id', S.editing.id).select().single()
       : await S.sb.from('bookings').insert(v).select().single();
     if (res.error) throw res.error;
     closeBooking();
-    toast('Saved.');
+    toast('Saved.' + note);
     await loadBookings(true);
   }catch(e){ err.textContent = friendlyError(e); err.classList.remove('hidden'); }
   finally{ S.saving = false; $('bSave').disabled = false; $('bSave').textContent = 'Save'; }
@@ -815,7 +974,24 @@ function bind(){
     if (a) updateStaff(a, {active: e.target.checked});
   };
 
-  $('bUnit').onchange = () => { const u = unitById(Number($('bUnit').value)); if (!S.editing && u?.rate) $('bAmt').value = u.rate; updateNights(); };
+  $('bUnit').onchange = () => {
+    const u = unitById(Number($('bUnit').value));
+    if (!S.editing && u?.rate) $('bAmt').value = u.rate;
+    if (!S.editing && u){ $('bInT').value = hhmm(u.default_check_in) || '14:00'; $('bOutT').value = hhmm(u.default_check_out) || '12:00'; }
+    updateNights(); updateBalance();
+  };
+  ['bAmt','bDep','bBalPaid','bOutT','bIn','bOut','bGuest'].forEach(id => $(id).addEventListener('input', updateBalance));
+  $('bMarkPaid').onclick = () => {
+    const rest = Math.max(0, num($('bAmt').value) - num($('bDep').value));
+    $('bBalPaid').value = rest ? rest : ''; updateBalance();
+  };
+  $('bCopyMsg').onclick = () => copyText(reminderText(formBooking()), 'Reminder copied. Paste it in Messenger.');
+  $('todayBox').onclick = e => {
+    const r = e.target.closest('[data-remind]');
+    if (r){ const b = S.bookings.find(x => x.id === r.dataset.remind); if (b) copyText(reminderText(b), 'Reminder copied. Paste it in Messenger.'); return; }
+    const o = e.target.closest('[data-open]');
+    if (o){ const b = S.bookings.find(x => x.id === o.dataset.open); if (b) openBooking(b); }
+  };
   $('bIn').onchange = onCheckInChange;
   $('bOut').onchange = updateNights;
   $('bSave').onclick = saveBooking;
