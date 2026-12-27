@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5c4d">
+<title>Resort Bookings</title>
+<style>
+:root{
+  --bg:#f5f6f4; --card:#fff; --ink:#1d2321; --mute:#6b7571; --line:#e2e5e2;
+  --brand:#0f5c4d; --brand2:#e7f2ef;
+  --free:#ffffff; --hold:#ffe9a8; --hold-ink:#7a5a00; --booked:#f6b8b0; --booked-ink:#7d1d12; --blocked:#e7d3f4;
+  --past:#eef0ee; --today:#0f5c4d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit}
+.hidden{display:none!important}
+header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;padding:10px 12px calc(8px) ;}
+header .row{display:flex;align-items:center;gap:8px}
+header h1{font-size:16px;margin:0;flex:1}
+header .who{font-size:12px;opacity:.85}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.warn{background:#fff;border-color:#d9534f;color:#b52b27}
+.btn.sm{padding:4px 8px;font-size:12px}
+.btn:disabled{opacity:.5}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff}
+nav.tabs{display:flex;gap:4px;margin-top:8px;overflow-x:auto}
+nav.tabs button{flex:1;min-width:max-content;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:7px 10px;cursor:pointer}
+nav.tabs button.on{background:#fff;color:var(--brand);font-weight:600}
+main{padding:12px;max-width:1100px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.month{display:flex;align-items:center;gap:6px;margin-left:auto}
+.month b{min-width:110px;text-align:center}
+label{display:block;font-size:12px;color:var(--mute);margin:8px 0 3px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+textarea{min-height:60px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.muted{color:var(--mute)}
+.small{font-size:12px}
+/* calendar */
+.calwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+table.cal{border-collapse:separate;border-spacing:0;font-size:12px;min-width:100%}
+table.cal th,table.cal td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:center;padding:0;height:34px;min-width:34px}
+table.cal th{background:#fafbfa;font-weight:600;position:sticky;top:0;z-index:2}
+table.cal .dow{font-weight:400;color:var(--mute);font-size:10px;display:block;line-height:1.1}
+th.today .dow{color:#fff}
+table.cal .unit{position:sticky;left:0;z-index:3;background:#fff;text-align:left;padding:0 8px;min-width:132px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+table.cal th.unit{z-index:4}
+table.cal tr.prop td{background:var(--brand2);height:28px}
+table.cal tr.prop td.unit{color:var(--brand);font-weight:700;overflow:visible}
+td.d{cursor:pointer}
+td.d.past{background:var(--past)}
+td.d.hold{background:var(--hold);color:var(--hold-ink)}
+td.d.booked{background:var(--booked);color:var(--booked-ink)}
+td.d.blocked{background:var(--blocked)}
+td.d.start{font-weight:700}
+th.today{color:#fff;background:var(--today)!important}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
+/* lists */
+.item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border-bottom:0}
+.item .main{flex:1;min-width:0}
+.pill{font-size:11px;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.pill.hold{background:var(--hold);color:var(--hold-ink)}
+.pill.confirmed{background:var(--booked);color:var(--booked-ink)}
+.pill.cancelled{background:#eee;color:#777;text-decoration:line-through}
+.pill.free{background:#dff3e6;color:#1d6b3a}
+.res-unit{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.res-unit:last-child{border-bottom:0}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:16px}}
+.sheet h2{margin:0 0 4px;font-size:17px}
+.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.actions .grow{flex:1}
+.err{background:#fdecea;color:#8a1f17;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2321;color:#fff;padding:10px 14px;border-radius:10px;z-index:60;max-width:90vw;font-size:13px}
+/* login */
+.login{max-width:380px;margin:8vh auto;padding:0 14px}
+.login h1{color:var(--brand);font-size:22px;margin:0 0 4px}
+table.set{width:100%;border-collapse:collapse;font-size:13px}
+table.set td,table.set th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+table.set input[type=text],table.set input[type=number],table.set input[type=email]{padding:6px}
+table.set input[type=checkbox]{width:auto}
+.scroll{overflow-x:auto}
+.spinner{padding:30px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="loginView" class="login hidden">
+  <h1>Resort Bookings</h1>
+  <p class="muted">Tabing Ilog Resort · Villa Adriana</p>
+  <div class="card">
+    <div class="chips" style="margin-bottom:6px">
+      <button class="chip on" data-auth="in">Sign in</button>
+      <button class="chip" data-auth="up">Create account</button>
+    </div>
+    <label for="lgEmail">Email</label>
+    <input id="lgEmail" type="email" autocomplete="email">
+    <label for="lgPass">Password</label>
+    <input id="lgPass" type="password" autocomplete="current-password">
+    <div id="lgErr" class="err hidden"></div>
+    <div class="actions">
+      <button id="lgGo" class="btn pri grow">Sign in</button>
+    </div>
+    <p class="small muted" style="margin-bottom:0"><a href="#" id="lgForgot">Forgot password?</a></p>
+  </div>
+  <p class="small muted">Only people Mario has added can see bookings. New staff: create an account, then ask Mario to add your email.</p>
+</section>
+
+<!-- NOT AUTHORIZED -->
+<section id="noAccessView" class="login hidden">
+  <h1>Waiting for access</h1>
+  <div class="card">
+    <p>You're signed in as <b id="naEmail"></b>, but this email isn't on the staff list yet.</p>
+    <p class="muted small">Ask Mario to add it in Settings → Staff, then tap Retry.</p>
+    <div class="actions"><button class="btn pri grow" id="naRetry">Retry</button><button class="btn" id="naOut">Sign out</button></div>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="appView" class="hidden">
+  <header>
+    <div class="row">
+      <h1>Resort Bookings</h1>
+      <span class="who" id="whoAmI"></span>
+      <button class="btn sm ghost" id="btnOut">Sign out</button>
+    </div>
+    <nav class="tabs">
+      <button data-tab="cal" class="on">Calendar</button>
+      <button data-tab="find">Find dates</button>
+      <button data-tab="list">Bookings</button>
+      <button data-tab="set" id="tabSet" class="hidden">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="bar">
+      <div class="chips" id="propChips"></div>
+    </div>
+
+    <!-- CALENDAR -->
+    <section id="tab-cal">
+      <div class="bar">
+        <button class="btn pri" id="btnNew">+ New booking</button>
+        <div class="month">
+          <button class="btn sm" id="mPrev" aria-label="Previous month">‹</button>
+          <b id="mLabel"></b>
+          <button class="btn sm" id="mNext" aria-label="Next month">›</button>
+          <button class="btn sm" id="mToday">Today</button>
+        </div>
+      </div>
+      <div class="calwrap" id="calWrap"><div class="spinner">Loading…</div></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--free)"></i>Available</span>
+        <span><i class="sw" style="background:var(--hold)"></i>On hold (no deposit yet)</span>
+        <span><i class="sw" style="background:var(--booked)"></i>Booked</span>
+        <span><i class="sw" style="background:var(--blocked)"></i>Blocked by whole-resort booking</span>
+        <span>★ whole resort/villa</span><span>☀ day use</span>
+      </div>
+      <p class="small muted">Tap an empty day to book it. Tap a colored day to open the booking. Each column is a night (or the day, for day-use units).</p>
+    </section>
+
+    <!-- FIND DATES -->
+    <section id="tab-find" class="hidden">
+      <div class="card">
+        <div class="grid2">
+          <div><label for="fIn">Check-in</label><input id="fIn" type="date"></div>
+          <div><label for="fOut">Check-out</label><input id="fOut" type="date"></div>
+        </div>
+        <div class="grid2">
+          <div><label for="fPax">Guests (optional)</label><input id="fPax" type="number" min="1" inputmode="numeric"></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn pri" id="fGo" style="width:100%">Check availability</button></div>
+        </div>
+      </div>
+      <div id="fResult"></div>
+      <div class="card">
+        <div class="bar" style="margin-bottom:4px"><b style="flex:1">Free dates this month</b><button class="btn sm" id="fCopy">Copy for Messenger</button></div>
+        <p class="small muted" style="margin-top:0">Uses the month shown in Calendar and the resort selected above.</p>
+        <div id="fMonth"></div>
+      </div>
+    </section>
+
+    <!-- LIST -->
+    <section id="tab-list" class="hidden">
+      <div class="bar">
+        <input id="lSearch" type="search" placeholder="Search guest, phone, notes" style="flex:1;min-width:160px">
+        <select id="lWhen" style="width:auto">
+          <option value="up">Upcoming</option>
+          <option value="past">Past</option>
+          <option value="all">All</option>
+        </select>
+        <select id="lStatus" style="width:auto">
+          <option value="active">Hold + confirmed</option>
+          <option value="hold">On hold</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="card" id="lBox"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-set" class="hidden">
+      <div class="card">
+        <div class="bar"><b style="flex:1">Units</b><button class="btn sm" id="uAdd">+ Add unit</button></div>
+        <p class="small muted" style="margin-top:0">"Whole resort" units block every other unit of that resort on the same dates. "Day use" units are booked one day at a time.</p>
+        <div class="scroll"><table class="set" id="uTable"></table></div>
+        <div class="actions"><button class="btn pri" id="uSave">Save units</button></div>
+      </div>
+      <div class="card">
+        <div class="bar"><b style="flex:1">Staff (who can see and edit bookings)</b></div>
+        <div class="scroll"><table class="set" id="sTable"></table></div>
+        <div class="grid2" style="margin-top:8px">
+          <div><label for="sEmail">Email</label><input id="sEmail" type="email"></div>
+          <div><label for="sName">Name</label><input id="sName" type="text"></div>
+        </div>
+        <div class="actions"><button class="btn pri" id="sAdd">Add staff</button></div>
+        <p class="small muted">Staff can add, edit and cancel bookings. Only owners can delete bookings, edit units and manage staff.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- BOOKING MODAL -->
+<div class="modal hidden" id="bModal">
+  <div class="sheet">
+    <h2 id="bTitle">New booking</h2>
+    <div class="small muted" id="bMeta"></div>
+    <label for="bUnit">Unit</label>
+    <select id="bUnit"></select>
+    <div class="grid2">
+      <div><label for="bIn">Check-in</label><input id="bIn" type="date"></div>
+      <div><label for="bOut">Check-out</label><input id="bOut" type="date"></div>
+    </div>
+    <div class="small muted" id="bNights"></div>
+    <div class="grid2">
+      <div><label for="bGuest">Guest name *</label><input id="bGuest" type="text" autocomplete="off"></div>
+      <div><label for="bPhone">Phone / FB name</label><input id="bPhone" type="text" autocomplete="off"></div>
+    </div>
+    <div class="grid2">
+      <div><label for="bPax">Pax</label><input id="bPax" type="number" min="1" inputmode="numeric"></div>
+      <div><label for="bStatus">Status</label>
+        <select id="bStatus">
+          <option value="hold">On hold (no deposit yet)</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid2">
+      <div><label for="bAmt">Total amount ₱</label><input id="bAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="bDep">Deposit paid ₱</label><input id="bDep" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    </div>
+    <label for="bSource">Source</label>
+    <select id="bSource">
+      <option value="">—</option>
+      <option>FB post</option><option>IG post</option><option>FB/IG ad</option><option>Messenger/DM</option>
+      <option>Walk-in</option><option>Referral</option><option>Repeat guest</option><option>Other</option>
+    </select>
+    <label for="bNotes">Notes</label>
+    <textarea id="bNotes"></textarea>
+    <div id="bErr" class="err hidden"></div>
+    <div class="actions">
+      <button class="btn pri grow" id="bSave">Save</button>
+      <button class="btn" id="bClose">Close</button>
+      <button class="btn warn hidden" id="bDel">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ================= CONFIG ================= */
+// Paste from Supabase > Project Settings > API (Project URL + publishable/anon key). Never the service_role key.
+const CONFIG = {
+  SUPABASE_URL: 'https://ymwjbcmfqzlmkmxjgscp.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_qn0MN3upAQn-m8oLKaoLqg_fSSkXT_P'
+};
+const TZ = 'Asia/Manila';
+const SOURCES = ['FB post','IG post','FB/IG ad','Messenger/DM','Walk-in','Referral','Repeat guest','Other'];
+
+/* ================= STATE ================= */
+const S = {
+  sb: null, user: null, me: null,          // me = staff row
+  props: [], units: [], bookings: [], staff: [],
+  prop: 'all',                              // property filter id or 'all'
+  month: null,                              // 'YYYY-MM'
+  tab: 'cal',
+  editing: null, saving: false,
+  loadedFrom: null, loadedTo: null
+};
+
+/* ================= UTIL ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const peso = n => '₱' + Number(n || 0).toLocaleString('en-PH', {maximumFractionDigits: 2});
+function todayISO(){
+  return new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+}
+function addDays(iso, n){
+  const [y,m,d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m-1, d + n));
+  return t.toISOString().slice(0,10);
+}
+function daysBetween(a, b){
+  const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
+  return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2]) - Date.UTC(pa[0],pa[1]-1,pa[2])) / 86400000);
+}
+function monthDays(ym){
+  const [y,m] = ym.split('-').map(Number);
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({length:n}, (_,i) => `${ym}-${String(i+1).padStart(2,'0')}`);
+}
+function shiftMonth(ym, n){
+  const [y,m] = ym.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m-1+n, 1));
+  return t.toISOString().slice(0,7);
+}
+const fmtMonth = ym => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-PH', {month:'long', year:'numeric', timeZone:'UTC'});
+const fmtDate = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
+const dow = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', {weekday:'narrow', timeZone:'UTC'});
+let toastT;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hidden'), 3200); }
+function show(id){ ['loginView','noAccessView','appView'].forEach(v => $(v).classList.toggle('hidden', v !== id)); }
+function friendlyError(e){
+  const m = (e && (e.message || e.error_description)) || String(e);
+  if (m.includes('CONFLICT:')) return 'Not available: ' + m.split('CONFLICT:')[1].trim();
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'No connection. Check your internet and try again.';
+  if (/row-level security|permission/i.test(m)) return 'You don\'t have permission for this. Ask Mario.';
+  return m;
+}
+
+/* ================= DATA HELPERS ================= */
+const unitById = id => S.units.find(u => u.id === id);
+const propById = id => S.props.find(p => p.id === id);
+const activeUnits = () => S.units.filter(u => u.active && (S.prop === 'all' || u.property_id === S.prop))
+  .sort((a,b) => (propById(a.property_id)?.sort ?? 0) - (propById(b.property_id)?.sort ?? 0) || a.sort - b.sort || a.name.localeCompare(b.name));
+
+// Booking that occupies `unit` on night `date` (directly or via whole-property booking).
+function occupant(unit, date){
+  let via = null;
+  for (const b of S.bookings){
+    if (b.status === 'cancelled') continue;
+    if (!(b.check_in <= date && date < b.check_out)) continue;
+    if (b.unit_id === unit.id) return {b, direct:true};
+    const bu = unitById(b.unit_id);
+    if (!bu || bu.property_id !== unit.property_id) continue;
+    if (bu.is_whole_property || unit.is_whole_property) via = via || {b, direct:false};
+  }
+  return via;
+}
+function unitFree(unit, from, to){
+  for (let d = from; d < to; d = addDays(d,1)) if (occupant(unit, d)) return false;
+  return true;
+}
+
+/* ================= AUTH ================= */
+let authMode = 'in';
+function setAuthMode(m){
+  authMode = m;
+  document.querySelectorAll('[data-auth]').forEach(b => b.classList.toggle('on', b.dataset.auth === m));
+  $('lgGo').textContent = m === 'in' ? 'Sign in' : 'Create account';
+  $('lgPass').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+  $('lgErr').classList.add('hidden');
+}
+async function doAuth(){
+  const email = $('lgEmail').value.trim().toLowerCase(), password = $('lgPass').value;
+  const err = $('lgErr');
+  if (!email || password.length < 6){ err.textContent = 'Enter your email and a password of at least 6 characters.'; err.classList.remove('hidden'); return; }
+  $('lgGo').disabled = true;
+  try{
+    const res = authMode === 'in'
+      ? await S.sb.auth.signInWithPassword({email, password})
+      : await S.sb.auth.signUp({email, password, options:{emailRedirectTo: location.origin + location.pathname}});
+    if (res.error) throw res.error;
+    if (authMode === 'up' && !res.data.session){
+      err.textContent = 'Account created. Check your email to confirm, then sign in.'; err.classList.remove('hidden');
+    }
+  }catch(e){ err.textContent = friendlyError(e); err.classList.remove('hidden'); }
+  finally{ $('lgGo').disabled = false; }
+}
+async function forgot(e){
+  e.preventDefault();
+  const email = $('lgEmail').value.trim();
+  if (!email){ toast('Type your email first.'); return; }
+  const {error} = await S.sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+  toast(error ? friendlyError(error) : 'Password reset email sent.');
+}
+async function onSession(session){
+  S.user = session?.user || null;
+  if (!S.user){ show('loginView'); return; }
+  const email = S.user.email.toLowerCase();
+  const {data, error} = await S.sb.from('staff').select('*').eq('email', email).eq('active', true).maybeSingle();
+  if (error || !data){ $('naEmail').textContent = email; show('noAccessView'); return; }
+  S.me = data;
+  $('whoAmI').textContent = data.name;
+  $('tabSet').classList.toggle('hidden', data.role !== 'owner');
+  show('appView');
+  await loadAll();
+  subscribe();
+}
+
+/* ================= LOAD ================= */
+async function loadAll(){
+  const [p, u] = await Promise.all([
+    S.sb.from('properties').select('*').order('sort'),
+    S.sb.from('units').select('*').order('sort')
+  ]);
+  if (p.error || u.error){ toast(friendlyError(p.error || u.error)); return; }
+  S.props = p.data; S.units = u.data;
+  renderPropChips();
+  await loadBookings(true);
+}
+async function loadBookings(force){
+  // Window: 2 months back from the shown month through 14 months ahead.
+  const from = shiftMonth(S.month, -2) + '-01', to = shiftMonth(S.month, 14) + '-01';
+  if (!force && S.loadedFrom && from >= S.loadedFrom && to <= S.loadedTo){ renderAll(); return; }
+  const {data, error} = await S.sb.from('bookings').select('*')
+    .lt('check_in', to).gt('check_out', from).order('check_in').limit(5000);
+  if (error){ toast(friendlyError(error)); return; }
+  S.bookings = data; S.loadedFrom = from; S.loadedTo = to;
+  renderAll();
+}
+let channel, reloadT;
+function subscribe(){
+  if (channel) return;
+  channel = S.sb.channel('bookings-live')
+    .on('postgres_changes', {event:'*', schema:'public', table:'bookings'}, () => {
+      clearTimeout(reloadT); reloadT = setTimeout(() => loadBookings(true), 400);
+    }).subscribe();
+}
+
+/* ================= RENDER ================= */
+function renderAll(){
+  $('mLabel').textContent = fmtMonth(S.month);
+  if (S.tab === 'cal') renderCal();
+  if (S.tab === 'find') renderFindMonth();
+  if (S.tab === 'list') renderList();
+  if (S.tab === 'set') renderSettings();
+}
+function renderPropChips(){
+  const all = [{id:'all', name:'Both'}, ...S.props];
+  $('propChips').innerHTML = all.map(p => `<button class="chip ${S.prop===p.id?'on':''}" data-prop="${p.id}">${esc(p.name)}</button>`).join('');
+}
+function renderCal(){
+  const days = monthDays(S.month), today = todayISO();
+  const units = activeUnits();
+  if (!units.length){ $('calWrap').innerHTML = '<div class="spinner">No units yet. Add them in Settings.</div>'; return; }
+  let h = '<table class="cal"><thead><tr><th class="unit">Unit</th>';
+  for (const d of days) h += `<th class="${d===today?'today':''}"><span class="dow">${dow(d)}</span>${Number(d.slice(8))}</th>`;
+  h += '</tr></thead><tbody>';
+  let lastProp = null;
+  for (const u of units){
+    if (u.property_id !== lastProp){
+      lastProp = u.property_id;
+      h += `<tr class="prop"><td class="unit">${esc(propById(u.property_id)?.name)}</td><td colspan="${days.length}"></td></tr>`;
+    }
+    const tag = u.is_whole_property ? ' ★' : (u.day_use ? ' ☀' : '');
+    h += `<tr><td class="unit" title="${esc(u.name)}">${esc(u.name)}${tag}</td>`;
+    for (const d of days){
+      const o = occupant(u, d);
+      let cls = 'd' + (d < today ? ' past' : ''), txt = '', bid = '';
+      if (o){
+        bid = o.b.id;
+        if (o.direct){ cls += ' ' + (o.b.status === 'hold' ? 'hold' : 'booked'); if (o.b.check_in === d || d === days[0]){ cls += ' start'; txt = esc(initials(o.b.guest_name)); } }
+        else cls += ' blocked';
+      }
+      h += `<td class="${cls}" data-u="${u.id}" data-d="${d}" data-b="${bid}" title="${o ? esc(o.b.guest_name) : 'Available'}">${txt}</td>`;
+    }
+    h += '</tr>';
+  }
+  h += '</tbody></table>';
+  $('calWrap').innerHTML = h;
+  // scroll today into view
+  if (S.month === today.slice(0,7)){
+    const th = $('calWrap').querySelector('th.today');
+    if (th) $('calWrap').scrollLeft = Math.max(0, th.offsetLeft - 160);
+  }
+}
+const initials = n => String(n).trim().split(/\s+/).slice(0,2).map(w => w[0]).join('').toUpperCase();
+
+function renderFindResult(){
+  const from = $('fIn').value, to = $('fOut').value, pax = Number($('fPax').value) || 0;
+  const box = $('fResult');
+  if (!from || !to || to <= from){ box.innerHTML = '<div class="card muted">Pick a check-in and a later check-out.</div>'; return; }
+  const nights = daysBetween(from, to);
+  let h = '';
+  const props = S.prop === 'all' ? S.props : S.props.filter(p => p.id === S.prop);
+  for (const p of props){
+    const units = S.units.filter(u => u.active && u.property_id === p.id).sort((a,b)=>a.sort-b.sort);
+    const rows = units.map(u => {
+      const free = unitFree(u, from, to);
+      const tooSmall = pax && u.capacity && pax > u.capacity;
+      const dayUseNote = u.day_use && nights > 1 ? ' <span class="small muted">(day use)</span>' : '';
+      return `<div class="res-unit"><div>${esc(u.name)}${dayUseNote}<div class="small muted">${u.capacity ? 'up to '+u.capacity+' pax' : ''}${u.rate ? ' · '+peso(u.rate) : ''}${tooSmall ? ' · too small for '+pax : ''}</div></div>
+        <div>${free ? `<span class="pill free">Available</span> <button class="btn sm" data-book="${u.id}">Book</button>` : '<span class="pill confirmed">Taken</span>'}</div></div>`;
+    }).join('');
+    h += `<div class="card"><b>${esc(p.name)}</b><div class="small muted">${fmtDate(from)} → ${fmtDate(to)} · ${nights} night${nights>1?'s':''}</div>${rows || '<p class="muted">No units.</p>'}</div>`;
+  }
+  box.innerHTML = h;
+}
+function freeRuns(unit, days){
+  // consecutive free nights in `days` from today on, as [start, endInclusive]
+  const today = todayISO(), runs = [];
+  let start = null, prev = null;
+  for (const d of days){
+    const free = d >= today && !occupant(unit, d);
+    if (free && !start) start = d;
+    if (!free && start){ runs.push([start, prev]); start = null; }
+    prev = d;
+  }
+  if (start) runs.push([start, prev]);
+  return runs;
+}
+function runText(r){
+  const a = Number(r[0].slice(8)), b = Number(r[1].slice(8));
+  return a === b ? `${a}` : `${a}–${b}`;
+}
+function monthSummary(){
+  const days = monthDays(S.month);
+  const units = activeUnits();
+  const groups = {};
+  for (const u of units){
+    const runs = freeRuns(u, days);
+    (groups[u.property_id] = groups[u.property_id] || []).push({u, runs});
+  }
+  return groups;
+}
+function renderFindMonth(){
+  const g = monthSummary(), mon = fmtMonth(S.month);
+  let h = '';
+  for (const pid of Object.keys(g)){
+    h += `<div style="margin-top:8px"><b>${esc(propById(Number(pid))?.name)}</b> <span class="small muted">${esc(mon)}</span></div>`;
+    for (const {u, runs} of g[pid]){
+      h += `<div class="res-unit"><div>${esc(u.name)}</div><div class="small" style="text-align:right">${runs.length ? runs.map(runText).join(', ') : '<span class="muted">Fully booked</span>'}</div></div>`;
+    }
+  }
+  $('fMonth').innerHTML = h || '<p class="muted">No units.</p>';
+}
+function copyMonthText(){
+  const g = monthSummary(), mon = fmtMonth(S.month);
+  let t = '';
+  for (const pid of Object.keys(g)){
+    t += `${propById(Number(pid))?.name} — available ${mon}\n`;
+    for (const {u, runs} of g[pid]) t += `• ${u.name}: ${runs.length ? runs.map(runText).join(', ') : 'fully booked'}\n`;
+    t += '\n';
+  }
+  t += 'I-DM lang po para ma-reserve. 🌿';
+  const done = () => toast('Copied. Paste it in Messenger.');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done));
+  else fallbackCopy(t, done);
+}
+function fallbackCopy(t, done){
+  const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){ toast('Copy failed. Select and copy manually.'); }
+  ta.remove();
+}
+
+function renderList(){
+  const q = $('lSearch').value.trim().toLowerCase(), when = $('lWhen').value, st = $('lStatus').value, today = todayISO();
+  let rows = S.bookings.filter(b => {
+    const u = unitById(b.unit_id);
+    if (!u) return false;
+    if (S.prop !== 'all' && u.property_id !== S.prop) return false;
+    if (st === 'active' ? b.status === 'cancelled' : b.status !== st) return false;
+    if (when === 'up' && b.check_out <= today) return false;
+    if (when === 'past' && b.check_out > today) return false;
+    if (q && !`${b.guest_name} ${b.phone||''} ${b.notes||''} ${u.name}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  rows.sort((a,b) => when === 'past' ? b.check_in.localeCompare(a.check_in) : a.check_in.localeCompare(b.check_in));
+  if (!rows.length){ $('lBox').innerHTML = '<p class="muted" style="margin:0">No bookings match. (Shows bookings from 2 months before to 14 months after the Calendar month.)</p>'; return; }
+  $('lBox').innerHTML = rows.map(b => {
+    const u = unitById(b.unit_id), n = daysBetween(b.check_in, b.check_out), bal = (Number(b.amount)||0) - (Number(b.deposit)||0);
+    return `<div class="item" data-open="${b.id}">
+      <div class="main"><b>${esc(b.guest_name)}</b> <span class="small muted">${b.pax ? esc(b.pax)+' pax' : ''}</span>
+        <div class="small">${esc(propById(u.property_id)?.name)} · ${esc(u.name)}</div>
+        <div class="small muted">${fmtDate(b.check_in)} → ${fmtDate(b.check_out)} · ${n} night${n>1?'s':''}${b.amount ? ' · '+peso(b.amount)+(bal>0?' (bal '+peso(bal)+')':' paid') : ''}</div></div>
+      <span class="pill ${b.status}">${b.status === 'hold' ? 'On hold' : b.status}</span></div>`;
+  }).join('');
+}
+
+/* ================= SETTINGS (owner) ================= */
+async function renderSettings(){
+  const pOpts = pid => S.props.map(p => `<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.name)}</option>`).join('');
+  $('uTable').innerHTML = '<tr><th>Resort</th><th>Unit name</th><th>Pax</th><th>Rate ₱</th><th>Day use</th><th>Whole resort</th><th>Active</th><th>Order</th></tr>' +
+    S.units.slice().sort((a,b)=>a.property_id-b.property_id||a.sort-b.sort).map(u => `<tr data-uid="${u.id}">
+      <td><select data-f="property_id">${pOpts(u.property_id)}</select></td>
+      <td><input type="text" data-f="name" value="${esc(u.name)}" style="min-width:150px"></td>
+      <td><input type="number" data-f="capacity" value="${u.capacity ?? ''}" style="width:60px"></td>
+      <td><input type="number" data-f="rate" value="${u.rate ?? ''}" style="width:80px"></td>
+      <td><input type="checkbox" data-f="day_use" ${u.day_use?'checked':''}></td>
+      <td><input type="checkbox" data-f="is_whole_property" ${u.is_whole_property?'checked':''}></td>
+      <td><input type="checkbox" data-f="active" ${u.active?'checked':''}></td>
+      <td><input type="number" data-f="sort" value="${u.sort}" style="width:50px"></td></tr>`).join('');
+  const {data, error} = await S.sb.from('staff').select('*').order('created_at');
+  if (error){ toast(friendlyError(error)); return; }
+  S.staff = data;
+  $('sTable').innerHTML = '<tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr>' + data.map(s => `<tr>
+    <td>${esc(s.name)}</td><td class="small">${esc(s.email)}</td>
+    <td><select data-staff-role="${esc(s.email)}" ${s.email===S.me.email?'disabled':''}><option ${s.role==='staff'?'selected':''}>staff</option><option ${s.role==='owner'?'selected':''}>owner</option></select></td>
+    <td><input type="checkbox" data-staff-active="${esc(s.email)}" ${s.active?'checked':''} ${s.email===S.me.email?'disabled':''}></td>
+    <td></td></tr>`).join('');
+}
+function addUnitRow(){
+  if (!S.props.length) return;
+  const tr = document.createElement('tr');
+  tr.dataset.uid = 'new';
+  tr.innerHTML = `<td><select data-f="property_id">${S.props.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></td>
+    <td><input type="text" data-f="name" placeholder="Unit name" style="min-width:150px"></td>
+    <td><input type="number" data-f="capacity" style="width:60px"></td>
+    <td><input type="number" data-f="rate" style="width:80px"></td>
+    <td><input type="checkbox" data-f="day_use"></td>
+    <td><input type="checkbox" data-f="is_whole_property"></td>
+    <td><input type="checkbox" data-f="active" checked></td>
+    <td><input type="number" data-f="sort" value="99" style="width:50px"></td>`;
+  $('uTable').appendChild(tr);
+  tr.querySelector('[data-f=name]').focus();
+}
+async function saveUnits(){
+  const btn = $('uSave'); btn.disabled = true;
+  try{
+    const rows = [...$('uTable').querySelectorAll('tr[data-uid]')];
+    for (const tr of rows){
+      const v = {};
+      tr.querySelectorAll('[data-f]').forEach(el => {
+        const f = el.dataset.f;
+        if (el.type === 'checkbox') v[f] = el.checked;
+        else if (el.type === 'number' || f === 'property_id') v[f] = el.value === '' ? null : Number(el.value);
+        else v[f] = el.value.trim();
+      });
+      if (!v.name) continue;
+      if (v.sort === null) v.sort = 0;
+      const res = tr.dataset.uid === 'new'
+        ? await S.sb.from('units').insert(v)
+        : await S.sb.from('units').update(v).eq('id', Number(tr.dataset.uid));
+      if (res.error) throw res.error;
+    }
+    toast('Units saved.');
+    await loadAll();
+  }catch(e){ toast(friendlyError(e)); }
+  finally{ btn.disabled = false; }
+}
+async function addStaff(){
+  const email = $('sEmail').value.trim().toLowerCase(), name = $('sName').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email) || !name){ toast('Enter a valid email and a name.'); return; }
+  $('sAdd').disabled = true;
+  const {error} = await S.sb.from('staff').upsert({email, name, role:'staff', active:true});
+  $('sAdd').disabled = false;
+  if (error){ toast(friendlyError(error)); return; }
+  $('sEmail').value = ''; $('sName').value = '';
+  toast(`${name} added. They can now create an account with ${email}.`);
+  renderSettings();
+}
+async function updateStaff(email, patch){
+  const {error} = await S.sb.from('staff').update(patch).eq('email', email);
+  toast(error ? friendlyError(error) : 'Staff updated.');
+  if (error) renderSettings();
+}
+
+/* ================= BOOKING MODAL ================= */
+function unitOptions(selected){
+  return S.props.map(p => `<optgroup label="${esc(p.name)}">` +
+    S.units.filter(u => u.property_id === p.id && (u.active || u.id === selected)).sort((a,b)=>a.sort-b.sort)
+      .map(u => `<option value="${u.id}" ${u.id===selected?'selected':''}>${esc(u.name)}</option>`).join('') + '</optgroup>').join('');
+}
+function openBooking(b, preset){
+  S.editing = b || null;
+  const isNew = !b;
+  const unitId = b ? b.unit_id : (preset?.unit ?? activeUnits()[0]?.id);
+  const cin = b ? b.check_in : (preset?.date || todayISO());
+  $('bTitle').textContent = isNew ? 'New booking' : 'Booking';
+  $('bMeta').textContent = isNew ? '' : `Added by ${b.created_by || '—'}${b.updated_by ? ' · last edit '+b.updated_by : ''}`;
+  $('bUnit').innerHTML = unitOptions(unitId);
+  $('bIn').value = cin;
+  $('bOut').value = b ? b.check_out : addDays(cin, 1);
+  $('bGuest').value = b?.guest_name || '';
+  $('bPhone').value = b?.phone || '';
+  $('bPax').value = b?.pax ?? '';
+  $('bStatus').value = b?.status || 'hold';
+  $('bAmt').value = b?.amount ?? (unitById(unitId)?.rate ?? '');
+  $('bDep').value = b?.deposit ?? '';
+  $('bSource').value = b?.source || '';
+  $('bNotes').value = b?.notes || '';
+  $('bDel').classList.toggle('hidden', isNew || S.me.role !== 'owner');
+  $('bErr').classList.add('hidden');
+  updateNights();
+  $('bModal').classList.remove('hidden');
+  if (isNew) setTimeout(() => $('bGuest').focus(), 50);
+}
+function closeBooking(){ $('bModal').classList.add('hidden'); S.editing = null; }
+function updateNights(){
+  const u = unitById(Number($('bUnit').value));
+  if (u?.day_use && $('bIn').value) $('bOut').value = addDays($('bIn').value, 1);
+  $('bOut').disabled = !!u?.day_use;
+  const a = $('bIn').value, b = $('bOut').value;
+  const n = a && b ? daysBetween(a, b) : 0;
+  $('bNights').textContent = u?.day_use ? 'Day use' : (n > 0 ? `${n} night${n>1?'s':''}` : 'Check-out must be after check-in');
+}
+function onCheckInChange(){
+  const a = $('bIn').value, b = $('bOut').value;
+  if (a && (!b || b <= a)) $('bOut').value = addDays(a, 1);
+  updateNights();
+}
+async function saveBooking(){
+  if (S.saving) return;                     // double-tap guard
+  const err = $('bErr'); err.classList.add('hidden');
+  const v = {
+    unit_id: Number($('bUnit').value),
+    check_in: $('bIn').value, check_out: $('bOut').value,
+    guest_name: $('bGuest').value.trim(),
+    phone: $('bPhone').value.trim() || null,
+    pax: $('bPax').value === '' ? null : Math.round(Number($('bPax').value)),
+    amount: $('bAmt').value === '' ? 0 : Number($('bAmt').value),
+    deposit: $('bDep').value === '' ? 0 : Number($('bDep').value),
+    status: $('bStatus').value,
+    source: $('bSource').value || null,
+    notes: $('bNotes').value.trim() || null
+  };
+  const bad = !v.unit_id ? 'Pick a unit.' : !v.check_in || !v.check_out ? 'Pick the dates.' : v.check_out <= v.check_in ? 'Check-out must be after check-in.'
+    : !v.guest_name ? 'Guest name is required.' : [v.amount, v.deposit].some(x => !isFinite(x) || x < 0) ? 'Amounts must be 0 or more.'
+    : v.pax !== null && (!isFinite(v.pax) || v.pax < 1) ? 'Pax must be 1 or more.' : null;
+  if (bad){ err.textContent = bad; err.classList.remove('hidden'); return; }
+  S.saving = true; $('bSave').disabled = true; $('bSave').textContent = 'Saving…';
+  try{
+    const res = S.editing
+      ? await S.sb.from('bookings').update(v).eq('id', S.editing.id).select().single()
+      : await S.sb.from('bookings').insert(v).select().single();
+    if (res.error) throw res.error;
+    closeBooking();
+    toast('Saved.');
+    await loadBookings(true);
+  }catch(e){ err.textContent = friendlyError(e); err.classList.remove('hidden'); }
+  finally{ S.saving = false; $('bSave').disabled = false; $('bSave').textContent = 'Save'; }
+}
+async function deleteBooking(){
+  if (!S.editing || !confirm(`Delete ${S.editing.guest_name}'s booking for good? (To keep a record, set Status to Cancelled instead.)`)) return;
+  const {error} = await S.sb.from('bookings').delete().eq('id', S.editing.id);
+  if (error){ toast(friendlyError(error)); return; }
+  closeBooking(); toast('Deleted.'); loadBookings(true);
+}
+
+/* ================= EVENTS ================= */
+function bind(){
+  document.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => setAuthMode(b.dataset.auth));
+  $('lgGo').onclick = doAuth;
+  $('lgPass').onkeydown = e => { if (e.key === 'Enter') doAuth(); };
+  $('lgForgot').onclick = forgot;
+  $('naRetry').onclick = async () => onSession((await S.sb.auth.getSession()).data.session);
+  $('naOut').onclick = $('btnOut').onclick = () => S.sb.auth.signOut();
+
+  document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
+    S.tab = b.dataset.tab;
+    document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    ['cal','find','list','set'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== S.tab));
+    renderAll();
+  });
+  $('propChips').onclick = e => {
+    const c = e.target.closest('[data-prop]'); if (!c) return;
+    S.prop = c.dataset.prop === 'all' ? 'all' : Number(c.dataset.prop);
+    renderPropChips(); renderAll();
+    if (S.tab === 'find' && $('fIn').value) renderFindResult();
+  };
+  $('mPrev').onclick = () => { S.month = shiftMonth(S.month, -1); loadBookings(false); };
+  $('mNext').onclick = () => { S.month = shiftMonth(S.month, 1); loadBookings(false); };
+  $('mToday').onclick = () => { S.month = todayISO().slice(0,7); loadBookings(false); };
+  $('btnNew').onclick = () => openBooking(null);
+  $('calWrap').onclick = e => {
+    const td = e.target.closest('td.d'); if (!td) return;
+    if (td.dataset.b){ const b = S.bookings.find(x => x.id === td.dataset.b); if (b) openBooking(b); }
+    else openBooking(null, {unit: Number(td.dataset.u), date: td.dataset.d});
+  };
+
+  $('fGo').onclick = renderFindResult;
+  $('fIn').onchange = () => { if ($('fIn').value && (!$('fOut').value || $('fOut').value <= $('fIn').value)) $('fOut').value = addDays($('fIn').value, 1); };
+  $('fResult').onclick = e => {
+    const b = e.target.closest('[data-book]'); if (!b) return;
+    openBooking(null, {unit: Number(b.dataset.book), date: $('fIn').value});
+    $('bOut').value = $('fOut').value; $('bPax').value = $('fPax').value; updateNights();
+  };
+  $('fCopy').onclick = copyMonthText;
+
+  ['lSearch','lWhen','lStatus'].forEach(id => $(id).oninput = renderList);
+  $('lBox').onclick = e => { const it = e.target.closest('[data-open]'); if (it) openBooking(S.bookings.find(b => b.id === it.dataset.open)); };
+
+  $('uAdd').onclick = addUnitRow;
+  $('uSave').onclick = saveUnits;
+  $('sAdd').onclick = addStaff;
+  $('sTable').onchange = e => {
+    const r = e.target.dataset.staffRole, a = e.target.dataset.staffActive;
+    if (r) updateStaff(r, {role: e.target.value});
+    if (a) updateStaff(a, {active: e.target.checked});
+  };
+
+  $('bUnit').onchange = () => { const u = unitById(Number($('bUnit').value)); if (!S.editing && u?.rate) $('bAmt').value = u.rate; updateNights(); };
+  $('bIn').onchange = onCheckInChange;
+  $('bOut').onchange = updateNights;
+  $('bSave').onclick = saveBooking;
+  $('bClose').onclick = closeBooking;
+  $('bDel').onclick = deleteBooking;
+  $('bModal').onclick = e => { if (e.target === $('bModal')) closeBooking(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('bModal').classList.contains('hidden')) closeBooking(); });
+}
+
+/* ================= START ================= */
+async function start(){
+  S.month = todayISO().slice(0,7);
+  $('fIn').value = todayISO(); $('fOut').value = addDays(todayISO(), 1);
+  bind();
+  if (!window.supabase || CONFIG.SUPABASE_URL.includes('YOUR-PROJECT')){
+    show('loginView');
+    $('lgErr').textContent = window.supabase ? 'Setup needed: paste your Supabase URL and key in CONFIG at the top of index.html.' : 'Could not load. Check your internet connection.';
+    $('lgErr').classList.remove('hidden');
+    return;
+  }
+  S.sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+  S.sb.auth.onAuthStateChange((evt, session) => {
+    if (evt === 'PASSWORD_RECOVERY'){
+      const p = prompt('Enter a new password (at least 6 characters):');
+      if (p && p.length >= 6) S.sb.auth.updateUser({password: p}).then(r => toast(r.error ? friendlyError(r.error) : 'Password updated.'));
+    }
+    if (evt === 'INITIAL_SESSION' || evt === 'SIGNED_IN' || evt === 'SIGNED_OUT') setTimeout(() => onSession(session), 0);
+  });
+}
+start();
+</script>
+</body>
+</html>
