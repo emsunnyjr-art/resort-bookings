@@ -111,6 +111,31 @@ table.set input[type=checkbox]{width:auto}
 .tag{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
 .tag.red{background:#fdecea;color:#8a1f17}.tag.amber{background:var(--hold);color:var(--hold-ink)}.tag.gray{background:#eef0ee;color:#555}
 a.rlink{font-size:12px}
+.seg{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 2px}
+.seg button{flex:1;min-width:max-content;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 8px;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.compbox{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.compbox input{width:auto}
+td.d.walk{background:#dff3e6;color:#1d6b3a;font-weight:600;font-size:11px}
+td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
+#mLabel{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.mgrid .wd{font-size:11px;color:var(--mute);text-align:center;padding:2px 0}
+.mday{border:1px solid var(--line);border-radius:8px;min-height:74px;padding:3px 4px;background:#fff;cursor:pointer;overflow:hidden;font-size:10px;line-height:1.25}
+.mday.out{visibility:hidden}
+.mday.past{background:var(--past)}
+.mday.sel{outline:2px solid var(--brand)}
+.mday .dn{font-weight:700;font-size:12px}
+.mday.today .dn{color:#fff;background:var(--today);border-radius:4px;padding:0 4px}
+.mday .occ{float:right;font-size:10px;color:var(--mute)}
+.mday .gn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:3px;padding:0 2px;margin-top:1px}
+.mday .gn.bk{background:var(--booked);color:var(--booked-ink)}.mday .gn.hd{background:var(--hold);color:var(--hold-ink)}.mday .gn.wk{background:#dff3e6;color:#1d6b3a}
+.dsec{margin-top:10px}.dsec h4{margin:0 0 2px;font-size:13px}
+.dline{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);cursor:pointer;font-size:13px}
+.dline:last-child{border-bottom:0}
+.btype{font-size:10px;border-radius:5px;padding:1px 5px;margin-left:4px;background:#e7f2ef;color:var(--brand);white-space:nowrap}
+.btype.comp{background:#efe3fa;color:#5b2a86}
+.sheet.wide{max-width:760px}
 </style>
 </head>
 <body>
@@ -176,7 +201,7 @@ a.rlink{font-size:12px}
         <button class="btn pri" id="btnNew">+ New booking</button>
         <div class="month">
           <button class="btn sm" id="mPrev" aria-label="Previous month">‹</button>
-          <b id="mLabel"></b>
+          <b id="mLabel" role="button" tabindex="0" title="Open full month view"></b>
           <button class="btn sm" id="mNext" aria-label="Next month">›</button>
           <button class="btn sm" id="mToday">Today</button>
         </div>
@@ -189,7 +214,7 @@ a.rlink{font-size:12px}
         <span><i class="sw" style="background:var(--blocked)"></i>Blocked by a section or whole-resort booking</span>
         <span>★ section / whole resort</span><span>☀ day use</span>
       </div>
-      <p class="small muted">Tap a room name for details. Tap an empty day to book it. Tap a colored day to open the booking. Each column is a night (or the day, for day-use units).</p>
+      <p class="small muted">Tap the month name to see the whole month. Tap a room name for details. Tap an empty day to book it. Tap a colored day to open the booking. Each column is a night (or the day, for day-use units).</p>
     </section>
 
     <!-- FIND DATES -->
@@ -235,10 +260,24 @@ a.rlink{font-size:12px}
     <!-- SETTINGS -->
     <section id="tab-set" class="hidden">
       <div class="card">
+        <div class="bar"><b style="flex:1">Resorts: day tour, evening and walk-in rates</b></div>
+        <div class="scroll"><table class="set" id="pTable"></table></div>
+        <div class="actions"><button class="btn pri" id="pSave">Save resorts</button></div>
+      </div>
+      <div class="card">
         <div class="bar"><b style="flex:1">Units</b><button class="btn sm" id="uAdd">+ Add unit</button></div>
-        <p class="small muted" style="margin-top:0"><b>Uses</b> = the rooms and pools a unit takes, comma-separated (R1–R5 upper rooms, UP upper pool, ST studio, LP lower pool, BALSA, VILLA). Units that share any of these can't be booked on the same night. "Day use" units are booked one day at a time.</p>
+        <p class="small muted" style="margin-top:0"><b>Rate</b> = per night, <b>Day ₱</b> / <b>Eve ₱</b> = day tour / evening price for the unit, <b>Walk-in</b> = a per-pax entry that never blocks rooms. <b>Uses</b> = the rooms and pools a unit takes, comma-separated (R1–R5 upper rooms, UP upper pool, ST studio, LP lower pool, BALSA, VILLA). Units that share any of these can't be booked on the same night. "Day use" units are booked one day at a time.</p>
         <div class="scroll"><table class="set" id="uTable"></table></div>
         <div class="actions"><button class="btn pri" id="uSave">Save units</button></div>
+      </div>
+      <div class="card">
+        <div class="bar"><b style="flex:1">Booking sources</b></div>
+        <p class="small muted" style="margin-top:0">These show in the Source list of every booking. Untick to hide one without losing old records.</p>
+        <div class="scroll"><table class="set" id="srcTable"></table></div>
+        <div class="grid2" style="margin-top:8px">
+          <div><label for="srcName">New source</label><input id="srcName" type="text" placeholder="e.g. Airbnb, Booking.com, TikTok"></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn pri" id="srcAdd" style="width:100%">Add source</button></div>
+        </div>
       </div>
       <div class="card">
         <div class="bar"><b style="flex:1">Staff (who can see and edit bookings)</b></div>
@@ -254,25 +293,58 @@ a.rlink{font-size:12px}
   </main>
 </div>
 
+<!-- MONTH VIEW -->
+<div class="modal hidden" id="mModal">
+  <div class="sheet wide">
+    <div class="bar" style="margin-bottom:6px">
+      <button class="btn sm" id="mvPrev" aria-label="Previous month">‹</button>
+      <b id="mvLabel" style="flex:1;text-align:center;font-size:16px"></b>
+      <button class="btn sm" id="mvNext" aria-label="Next month">›</button>
+      <button class="btn sm" id="mvClose">Close</button>
+    </div>
+    <div class="small muted" id="mvScope" style="margin-bottom:6px"></div>
+    <div class="mgrid" id="mvGrid"></div>
+    <div id="mvDay"></div>
+  </div>
+</div>
+
 <!-- BOOKING MODAL -->
 <div class="modal hidden" id="bModal">
   <div class="sheet">
     <h2 id="bTitle">New booking</h2>
     <div class="small muted" id="bMeta"></div>
+    <label>Booking type</label>
+    <div class="seg" id="bType">
+      <button type="button" data-type="overnight">Overnight</button>
+      <button type="button" data-type="day">Day tour</button>
+      <button type="button" data-type="evening">Evening</button>
+      <button type="button" data-type="walkin">Walk-in (per pax)</button>
+    </div>
     <label for="bUnit">Unit</label>
     <select id="bUnit"></select>
+    <div class="small muted hidden" id="bUnitNote"></div>
     <div class="grid2">
-      <div><label for="bIn">Check-in</label><input id="bIn" type="date"></div>
-      <div><label for="bOut">Check-out</label><input id="bOut" type="date"></div>
+      <div><label for="bIn" id="bInLbl">Check-in</label><input id="bIn" type="date"></div>
+      <div id="bOutWrap"><label for="bOut">Check-out</label><input id="bOut" type="date"></div>
     </div>
     <div class="grid2">
-      <div><label for="bInT">Check-in time</label><input id="bInT" type="time"></div>
-      <div><label for="bOutT">Check-out time</label><input id="bOutT" type="time"></div>
+      <div><label for="bInT" id="bInTLbl">Check-in time</label><input id="bInT" type="time"></div>
+      <div><label for="bOutT" id="bOutTLbl">Check-out time</label><input id="bOutT" type="time"></div>
     </div>
     <div class="small muted" id="bNights"></div>
     <div class="grid2">
       <div><label for="bGuest">Guest name *</label><input id="bGuest" type="text" autocomplete="off"></div>
       <div><label for="bPhone">Phone / FB name</label><input id="bPhone" type="text" autocomplete="off"></div>
+    </div>
+    <div id="bPaxBreak" class="hidden">
+      <div class="grid2">
+        <div><label for="bAdults" id="bAdultsLbl">Adults</label><input id="bAdults" type="number" min="0" inputmode="numeric"></div>
+        <div><label for="bKids" id="bKidsLbl">Kids (3ft–12 yrs)</label><input id="bKids" type="number" min="0" inputmode="numeric"></div>
+      </div>
+      <div class="grid2">
+        <div><label for="bInf">Free (below 3ft)</label><input id="bInf" type="number" min="0" inputmode="numeric"></div>
+        <div></div>
+      </div>
     </div>
     <div class="grid2">
       <div><label for="bPax">Pax</label><input id="bPax" type="number" min="1" inputmode="numeric"></div>
@@ -284,6 +356,7 @@ a.rlink{font-size:12px}
         </select>
       </div>
     </div>
+    <label class="compbox"><input type="checkbox" id="bComp"> Complimentary (free, no payment)</label>
     <div class="paybox">
       <div class="grid2">
         <div><label for="bAmt">Total amount ₱</label><input id="bAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
@@ -302,11 +375,7 @@ a.rlink{font-size:12px}
       <button class="btn sm" id="bCopyMsg" type="button" style="margin-top:8px">Copy balance reminder for guest</button>
     </div>
     <label for="bSource">Source</label>
-    <select id="bSource">
-      <option value="">—</option>
-      <option>FB post</option><option>IG post</option><option>FB/IG ad</option><option>Messenger/DM</option>
-      <option>Walk-in</option><option>Referral</option><option>Repeat guest</option><option>Other</option>
-    </select>
+    <select id="bSource"></select>
     <label for="bNotes">Notes</label>
     <textarea id="bNotes"></textarea>
     <div id="bErr" class="err hidden"></div>
@@ -346,6 +415,7 @@ const SOURCES = ['FB post','IG post','FB/IG ad','Messenger/DM','Walk-in','Referr
 
 /* ================= STATE ================= */
 const S = {
+  sources: [], btype: 'overnight', amtTouched: false, mvMonth: null, mvSel: null,
   sb: null, user: null, me: null,          // me = staff row
   props: [], units: [], bookings: [], staff: [],
   prop: 'all',                              // property filter id or 'all'
@@ -404,22 +474,62 @@ const activeUnits = () => S.units.filter(u => u.active && (S.prop === 'all' || u
 // Physical spaces a unit uses (rooms, pools). Two units clash when they share one.
 const spacesOf = u => (u.spaces && u.spaces.length) ? u.spaces : ['unit:' + u.id];
 const sharesSpace = (a, b) => { const sb = spacesOf(b); return spacesOf(a).some(x => sb.includes(x)); };
-// Booking that occupies `unit` on night `date`, directly or through a section/whole-resort booking.
-function occupant(unit, date){
-  let via = null;
+const btypeOf = b => b.booking_type || 'overnight';
+const sameDay = (b, u) => btypeOf(b) !== 'overnight' || !!u?.day_use;        // leaves the same day
+const onDate = (b, u, date) => sameDay(b, u) ? b.check_in === date : (b.check_in <= date && date < b.check_out);
+const TYPE_LABEL = {overnight: 'Overnight', day: 'Day tour', evening: 'Evening', walkin: 'Walk-in'};
+
+// Bookings that occupy `unit` on `date` (a night for overnight stays, the day itself for same-day bookings).
+function occupants(unit, date){
+  const direct = [], via = [];
+  if (unit.unlimited) return {direct, via};
   for (const b of S.bookings){
     if (b.status === 'cancelled') continue;
-    if (!(b.check_in <= date && date < b.check_out)) continue;
-    if (b.unit_id === unit.id) return {b, direct:true};
     const bu = unitById(b.unit_id);
-    if (!bu || bu.property_id !== unit.property_id) continue;
-    if (sharesSpace(bu, unit)) via = via || {b, direct:false};
+    if (!bu || bu.unlimited || bu.property_id !== unit.property_id) continue;
+    if (!onDate(b, bu, date)) continue;
+    if (b.unit_id === unit.id) direct.push(b);
+    else if (sharesSpace(bu, unit)) via.push(b);
   }
-  return via;
+  return {direct, via};
 }
+function occupant(unit, date){
+  const o = occupants(unit, date);
+  if (o.direct.length) return {b: o.direct[0], direct: true, more: o.direct.length - 1};
+  if (o.via.length) return {b: o.via[0], direct: false, more: 0};
+  return null;
+}
+function walkinsOn(unit, date){
+  return S.bookings.filter(b => b.status !== 'cancelled' && b.unit_id === unit.id && b.check_in === date);
+}
+const paxOf = b => num(b.pax) || (num(b.adults) + num(b.children) + num(b.infants));
+
+// Exact time span (ms) a booking uses, for clash checks; mirrors booking_span() in the database.
+const tms = (date, time) => { const [y,m,d] = date.split('-').map(Number); const [h,mi] = String(time || '00:00').split(':').map(Number); return Date.UTC(y, m-1, d, h, mi); };
+function spanOf(b){
+  const u = unitById(b.unit_id);
+  const s = tms(b.check_in, inTime(b, u));
+  let e = tms(sameDay(b, u) ? b.check_in : b.check_out, outTime(b, u));
+  if (e <= s) e += 86400000;
+  return [s, e];
+}
+function clashes(unit, span, ignoreId){
+  if (unit.unlimited) return null;
+  return S.bookings.find(b => {
+    if (b.status === 'cancelled' || b.id === ignoreId) return false;
+    const bu = unitById(b.unit_id);
+    if (!bu || bu.unlimited || bu.property_id !== unit.property_id) return false;
+    if (b.unit_id !== unit.id && !sharesSpace(bu, unit)) return false;
+    const [s, e] = spanOf(b);
+    return s < span[1] && span[0] < e;
+  }) || null;
+}
+// Free for an overnight stay from check-in date to check-out date at the unit's usual times.
 function unitFree(unit, from, to){
-  for (let d = from; d < to; d = addDays(d,1)) if (occupant(unit, d)) return false;
-  return true;
+  const out = unit.day_use ? from : to;
+  let s = tms(from, unit.default_check_in || '14:00'), e = tms(out, unit.default_check_out || '12:00');
+  if (e <= s) e += 86400000;
+  return !clashes(unit, [s, e]);
 }
 
 /* ================= AUTH ================= */
@@ -480,6 +590,8 @@ async function loadAll(){
   ]);
   if (p.error || u.error){ toast(friendlyError(p.error || u.error)); return; }
   S.props = p.data; S.units = u.data;
+  const src = await S.sb.from('sources').select('*').order('sort');
+  S.sources = src.error ? ['FB post','IG post','FB/IG ad','Messenger/DM','Walk-in','Referral','Repeat guest','Airbnb','Booking.com','Agoda','Other'].map((name, i) => ({name, sort: i, active: true})) : src.data;
   renderPropChips();
   await loadBookings(true);
 }
@@ -509,6 +621,7 @@ function renderAll(){
   if (S.tab === 'find') renderFindMonth();
   if (S.tab === 'list') renderList();
   if (S.tab === 'set') renderSettings();
+  if (!$('mModal').classList.contains('hidden')) renderMonthView();
 }
 function renderPropChips(){
   const all = [{id:'all', name:'Both'}, ...S.props];
@@ -530,18 +643,30 @@ function renderCal(){
     const tag = spacesOf(u).length > 1 ? ' ★' : (u.day_use ? ' ☀' : '');
     h += `<tr><td class="unit" data-unit="${u.id}" title="${esc(u.name)}"><span class="uname">${esc(u.name)}${tag}</span></td>`;
     for (const d of days){
+      let cls = 'd' + (d < today ? ' past' : ''), txt = '', bid = '', title = 'Available';
+      if (u.unlimited){
+        const w = walkinsOn(u, d), pax = w.reduce((t, b) => t + paxOf(b), 0);
+        if (w.length){ cls += ' walk'; txt = pax || w.length; title = `${w.length} walk-in group(s), ${pax} pax`; }
+        h += `<td class="${cls}" data-u="${u.id}" data-d="${d}" data-walk="${w.length ? 1 : ''}" title="${title}">${txt}</td>`;
+        continue;
+      }
       const o = occupant(u, d);
-      let cls = 'd' + (d < today ? ' past' : ''), txt = '', bid = '';
       if (o){
-        bid = o.b.id;
-        if (o.direct){ cls += ' ' + (o.b.status === 'hold' ? 'hold' : 'booked'); if (o.b.check_in === d || d === days[0]){
-          cls += ' start';
-          const span = Math.max(1, Math.min(daysBetween(d, o.b.check_out), days.length - days.indexOf(d)));
-          txt = `<span class="gname" style="max-width:${span * 34 - 4}px">${esc(String(o.b.guest_name).trim().split(/\s+/)[0])}</span>`;
-        } }
+        bid = o.b.id; title = o.b.guest_name;
+        if (o.direct){
+          cls += ' ' + (o.b.status === 'hold' ? 'hold' : 'booked');
+          const bu = unitById(o.b.unit_id);
+          if (o.b.check_in === d || d === days[0]){
+            cls += ' start';
+            const nights = sameDay(o.b, bu) ? 1 : daysBetween(d, o.b.check_out);
+            const span = Math.max(1, Math.min(nights, days.length - days.indexOf(d)));
+            txt = `<span class="gname" style="max-width:${span * 34 - 4}px">${esc(String(o.b.guest_name).trim().split(/\s+/)[0])}</span>`;
+          }
+          if (o.more){ cls += ' start'; txt += `<span class="more">+${o.more}</span>`; }
+        }
         else cls += ' blocked';
       }
-      h += `<td class="${cls}" data-u="${u.id}" data-d="${d}" data-b="${bid}" title="${o ? esc(o.b.guest_name) : 'Available'}">${txt}</td>`;
+      h += `<td class="${cls}" data-u="${u.id}" data-d="${d}" data-b="${bid}" title="${esc(title)}">${txt}</td>`;
     }
     h += '</tr>';
   }
@@ -554,7 +679,7 @@ function renderCal(){
   }
 }
 const num = x => Number(x) || 0;
-const balanceOf = b => Math.max(0, Math.round((num(b.amount) - num(b.deposit) - num(b.balance_paid)) * 100) / 100);
+const balanceOf = b => b.is_comp ? 0 : Math.max(0, Math.round((num(b.amount) - num(b.deposit) - num(b.balance_paid)) * 100) / 100);
 const hhmm = t => t ? String(t).slice(0,5) : '';
 function fmtTime(t){
   if (!t) return '';
@@ -565,7 +690,7 @@ function fmtTime(t){
 }
 const outTime = (b, u) => b.check_out_time || u?.default_check_out || '12:00';
 const inTime  = (b, u) => b.check_in_time  || u?.default_check_in  || '14:00';
-const departDate = (b, u) => u?.day_use ? b.check_in : b.check_out;   // day use leaves the same day
+const departDate = (b, u) => sameDay(b, u) ? b.check_in : b.check_out;
 function reminderText(b){
   const u = unitById(b.unit_id), p = propById(u?.property_id);
   return `Hi ${b.guest_name}! Paalala lang po: ang balance ninyo ay ${peso(balanceOf(b))} para sa ${u?.name} (${p?.name}). `
@@ -610,11 +735,88 @@ function renderToday(){
   $('todayBox').innerHTML = h + '</div>';
 }
 
+/* ---------- Full month view (tap the month name) ---------- */
+function openMonthView(){
+  S.mvMonth = S.month;
+  const t = todayISO();
+  S.mvSel = S.month === t.slice(0,7) ? t : S.month + '-01';
+  renderMonthView();
+  $('mModal').classList.remove('hidden');
+}
+function scopedUnits(){ return S.units.filter(u => u.active && (S.prop === 'all' || u.property_id === S.prop)); }
+function dayInfo(date){
+  const units = scopedUnits(), rooms = units.filter(u => !u.unlimited);
+  const inScope = b => { const u = unitById(b.unit_id); return u && b.status !== 'cancelled' && units.includes(u); };
+  const bs = S.bookings.filter(inScope);
+  const arriving = [], staying = [], leaving = [], sameday = [], walkins = [];
+  for (const b of bs){
+    const u = unitById(b.unit_id);
+    if (u.unlimited){ if (b.check_in === date) walkins.push(b); continue; }
+    if (sameDay(b, u)){ if (b.check_in === date) sameday.push(b); continue; }
+    if (b.check_in === date) arriving.push(b);
+    else if (b.check_in < date && date < b.check_out) staying.push(b);
+    if (b.check_out === date) leaving.push(b);
+  }
+  const busy = rooms.filter(u => occupant(u, date));
+  const free = rooms.filter(u => !occupant(u, date));
+  return {arriving, staying, leaving, sameday, walkins, busy, free, rooms};
+}
+function renderMonthView(){
+  const ym = S.mvMonth, days = monthDays(ym), today = todayISO();
+  $('mvLabel').textContent = fmtMonth(ym);
+  $('mvScope').textContent = (S.prop === 'all' ? 'Both resorts' : propById(S.prop)?.name) + ' · tap a day for details';
+  if (ym < S.loadedFrom?.slice(0,7) || ym >= S.loadedTo?.slice(0,7)){ S.month = ym; loadBookings(false); }
+  const first = new Date(ym + '-01T00:00:00Z').getUTCDay();
+  let h = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div class="wd">${d}</div>`).join('');
+  for (let i = 0; i < first; i++) h += '<div class="mday out"></div>';
+  for (const d of days){
+    const inf = dayInfo(d);
+    const names = [...inf.arriving, ...inf.staying, ...inf.sameday].slice(0, 3)
+      .map(b => `<div class="gn ${b.status === 'hold' ? 'hd' : 'bk'}">${esc(String(b.guest_name).trim().split(/\s+/)[0])}</div>`).join('');
+    const extra = inf.arriving.length + inf.staying.length + inf.sameday.length - 3;
+    const wpax = inf.walkins.reduce((t, b) => t + paxOf(b), 0);
+    h += `<div class="mday ${d < today ? 'past' : ''} ${d === today ? 'today' : ''} ${d === S.mvSel ? 'sel' : ''}" data-day="${d}">
+      <span class="dn">${Number(d.slice(8))}</span><span class="occ">${inf.busy.length}/${inf.rooms.length}</span>${names}
+      ${extra > 0 ? `<div class="muted">+${extra} more</div>` : ''}${inf.walkins.length ? `<div class="gn wk">Walk-in ${wpax}</div>` : ''}</div>`;
+  }
+  $('mvGrid').innerHTML = h;
+  renderMonthDay();
+}
+function renderMonthDay(){
+  const d = S.mvSel; if (!d){ $('mvDay').innerHTML = ''; return; }
+  const inf = dayInfo(d);
+  const line = (b, extra) => {
+    const u = unitById(b.unit_id);
+    return `<div class="dline" data-open="${b.id}"><span><b>${esc(b.guest_name)}</b>${b.is_comp ? '<span class="btype comp">Comp</span>' : ''} <span class="muted">${esc(u.name)}</span></span><span class="muted">${extra(b, u)}</span></div>`;
+  };
+  const sec = (title, list, extra) => list.length ? `<div class="dsec"><h4>${title} (${list.length})</h4>${list.map(b => line(b, extra)).join('')}</div>` : '';
+  const wpax = inf.walkins.reduce((t, b) => t + paxOf(b), 0);
+  let h = `<div class="card" style="margin-top:10px"><b>${fmtDate(d)}</b> <span class="small muted">${inf.busy.length} of ${inf.rooms.length} units taken tonight</span>`;
+  h += sec('Arriving', inf.arriving, (b, u) => 'in ' + fmtTime(inTime(b, u)));
+  h += sec('Staying', inf.staying, b => 'until ' + fmtDate(b.check_out));
+  h += sec('Leaving', inf.leaving, (b, u) => 'out ' + fmtTime(outTime(b, u)) + (balanceOf(b) ? ' · bal ' + peso(balanceOf(b)) : ''));
+  h += sec('Day tour / Evening', inf.sameday, (b, u) => fmtTime(inTime(b, u)) + '–' + fmtTime(outTime(b, u)));
+  h += sec(`Walk-ins · ${wpax} pax`, inf.walkins, b => paxOf(b) + ' pax');
+  h += `<div class="dsec"><h4>Free tonight (${inf.free.length})</h4><div class="small">${inf.free.length ? inf.free.map(u => esc(u.name)).join(' · ') : 'Fully booked'}</div></div>`;
+  h += `<div class="actions"><button class="btn pri grow" id="mvNew">+ Booking on ${fmtDate(d)}</button></div></div>`;
+  $('mvDay').innerHTML = h;
+}
+
 /* ---------- Unit details (tap a room name) ---------- */
 function openUnitInfo(id){
   const u = unitById(id); if (!u) return;
   const p = propById(u.property_id), today = todayISO();
   const also = S.units.filter(x => x.id !== u.id && x.active && x.property_id === u.property_id && sharesSpace(x, u)).map(x => x.name);
+  if (u.unlimited){
+    const w = walkinsOn(u, today), pax = w.reduce((t, b) => t + paxOf(b), 0);
+    $('uiName').textContent = u.name; $('uiProp').textContent = p?.name || '';
+    $('uiBody').innerHTML = `<dt>Today</dt><dd>${w.length ? w.length + ' group(s), ' + pax + ' pax' : 'No walk-ins yet'}</dd>`
+      + (p?.walkin_adult ? `<dt>Rate per person</dt><dd>Adult ${peso(p.walkin_adult)} · Kid ${peso(p.walkin_child)} · below 3ft free</dd>` : '')
+      + `<dt>Hours</dt><dd>${fmtTime(p?.day_start || '08:00')} – ${fmtTime(p?.day_end || '17:00')}</dd><dt>Blocks</dt><dd>Nothing (unlimited)</dd>`;
+    $('uiBook').dataset.unit = u.id; $('uiBook').textContent = 'Add walk-in';
+    $('uModal').classList.remove('hidden'); return;
+  }
+  $('uiBook').textContent = 'Book this unit';
   const o = occupant(u, today);
   let nextFree = today; for (let i = 0; i < 400 && occupant(u, nextFree); i++) nextFree = addDays(nextFree, 1);
   $('uiName').textContent = u.name;
@@ -661,7 +863,7 @@ function renderFindResult(){
   let h = '';
   const props = S.prop === 'all' ? S.props : S.props.filter(p => p.id === S.prop);
   for (const p of props){
-    const units = S.units.filter(u => u.active && u.property_id === p.id).sort((a,b)=>a.sort-b.sort);
+    const units = S.units.filter(u => u.active && !u.unlimited && u.property_id === p.id).sort((a,b)=>a.sort-b.sort);
     const rows = units.map(u => {
       const free = unitFree(u, from, to);
       const tooSmall = pax && u.capacity && pax > u.capacity;
@@ -692,7 +894,7 @@ function runText(r){
 }
 function monthSummary(){
   const days = monthDays(S.month);
-  const units = activeUnits();
+  const units = activeUnits().filter(u => !u.unlimited);
   const groups = {};
   for (const u of units){
     const runs = freeRuns(u, days);
@@ -747,23 +949,36 @@ function renderList(){
   $('lBox').innerHTML = rows.map(b => {
     const u = unitById(b.unit_id), n = daysBetween(b.check_in, b.check_out), bal = balanceOf(b);
     return `<div class="item" data-open="${b.id}">
-      <div class="main"><b>${esc(b.guest_name)}</b> <span class="small muted">${b.pax ? esc(b.pax)+' pax' : ''}</span>
+      <div class="main"><b>${esc(b.guest_name)}</b>${btypeOf(b) !== 'overnight' ? `<span class="btype">${TYPE_LABEL[btypeOf(b)]}</span>` : ''}${b.is_comp ? '<span class="btype comp">Complimentary</span>' : ''} <span class="small muted">${paxOf(b) ? paxOf(b)+' pax' : ''}</span>
         <div class="small">${esc(propById(u.property_id)?.name)} · ${esc(u.name)}</div>
-        <div class="small muted">${fmtDate(b.check_in)} ${fmtTime(inTime(b,u))} → ${fmtDate(departDate(b,u))} ${fmtTime(outTime(b,u))}${u.day_use ? '' : ' · '+n+' night'+(n>1?'s':'')}</div>
-        ${b.amount ? `<div class="small">Total ${peso(b.amount)} · DP ${peso(b.deposit)}${b.deposit_receipt ? ' 📎' : ''} · ${bal > 0 ? '<b style="color:#b52b27">Bal '+peso(bal)+'</b>' : '<span style="color:#1d6b3a">Fully paid</span>'}</div>` : ''}</div>
+        <div class="small muted">${fmtDate(b.check_in)} ${fmtTime(inTime(b,u))} → ${fmtDate(departDate(b,u))} ${fmtTime(outTime(b,u))}${sameDay(b,u) ? '' : ' · '+n+' night'+(n>1?'s':'')}</div>
+        ${b.amount && !b.is_comp ? `<div class="small">Total ${peso(b.amount)} · DP ${peso(b.deposit)}${b.deposit_receipt ? ' 📎' : ''} · ${bal > 0 ? '<b style="color:#b52b27">Bal '+peso(bal)+'</b>' : '<span style="color:#1d6b3a">Fully paid</span>'}</div>` : ''}</div>
       <span class="pill ${b.status}">${b.status === 'hold' ? 'On hold' : b.status}</span></div>`;
   }).join('');
 }
 
 /* ================= SETTINGS (owner) ================= */
 async function renderSettings(){
+  const t = (v, d) => hhmm(v) || d;
+  $('pTable').innerHTML = '<tr><th>Resort</th><th>Day tour</th><th>Evening</th><th>Walk-in adult ₱</th><th>Walk-in kid ₱</th></tr>' +
+    S.props.map(p => `<tr data-pid="${p.id}"><td><b>${esc(p.name)}</b></td>
+      <td><input type="time" data-f="day_start" value="${t(p.day_start,'08:00')}" style="width:100px"> – <input type="time" data-f="day_end" value="${t(p.day_end,'17:00')}" style="width:100px"></td>
+      <td><input type="time" data-f="evening_start" value="${t(p.evening_start,'18:00')}" style="width:100px"> – <input type="time" data-f="evening_end" value="${t(p.evening_end,'22:00')}" style="width:100px"></td>
+      <td><input type="number" data-f="walkin_adult" value="${p.walkin_adult ?? ''}" style="width:80px"></td>
+      <td><input type="number" data-f="walkin_child" value="${p.walkin_child ?? ''}" style="width:80px"></td></tr>`).join('');
+  $('srcTable').innerHTML = '<tr><th>Source</th><th>Show</th><th></th></tr>' + S.sources.map(x => `<tr>
+    <td>${esc(x.name)}</td><td><input type="checkbox" data-src-active="${esc(x.name)}" ${x.active !== false ? 'checked' : ''}></td>
+    <td><button class="btn sm warn" data-src-del="${esc(x.name)}">Remove</button></td></tr>`).join('');
   const pOpts = pid => S.props.map(p => `<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.name)}</option>`).join('');
-  $('uTable').innerHTML = '<tr><th>Resort</th><th>Unit name</th><th>Pax</th><th>Rate ₱</th><th>Day use</th><th>In</th><th>Out</th><th>Uses</th><th>Active</th><th>Order</th></tr>' +
+  $('uTable').innerHTML = '<tr><th>Resort</th><th>Unit name</th><th>Pax</th><th>Rate ₱</th><th>Day ₱</th><th>Eve ₱</th><th>Walk-in</th><th>Day use</th><th>In</th><th>Out</th><th>Uses</th><th>Active</th><th>Order</th></tr>' +
     S.units.slice().sort((a,b)=>a.property_id-b.property_id||a.sort-b.sort).map(u => `<tr data-uid="${u.id}">
       <td><select data-f="property_id">${pOpts(u.property_id)}</select></td>
       <td><input type="text" data-f="name" value="${esc(u.name)}" style="min-width:150px"></td>
       <td><input type="number" data-f="capacity" value="${u.capacity ?? ''}" style="width:60px"></td>
       <td><input type="number" data-f="rate" value="${u.rate ?? ''}" style="width:80px"></td>
+      <td><input type="number" data-f="rate_day" value="${u.rate_day ?? ''}" style="width:75px"></td>
+      <td><input type="number" data-f="rate_evening" value="${u.rate_evening ?? ''}" style="width:75px"></td>
+      <td><input type="checkbox" data-f="unlimited" ${u.unlimited?'checked':''}></td>
       <td><input type="checkbox" data-f="day_use" ${u.day_use?'checked':''}></td>
       <td><input type="time" data-f="default_check_in" value="${hhmm(u.default_check_in) || '14:00'}" style="width:105px"></td>
       <td><input type="time" data-f="default_check_out" value="${hhmm(u.default_check_out) || '12:00'}" style="width:105px"></td>
@@ -787,6 +1002,9 @@ function addUnitRow(){
     <td><input type="text" data-f="name" placeholder="Unit name" style="min-width:150px"></td>
     <td><input type="number" data-f="capacity" style="width:60px"></td>
     <td><input type="number" data-f="rate" style="width:80px"></td>
+    <td><input type="number" data-f="rate_day" style="width:75px"></td>
+    <td><input type="number" data-f="rate_evening" style="width:75px"></td>
+    <td><input type="checkbox" data-f="unlimited"></td>
     <td><input type="checkbox" data-f="day_use"></td>
     <td><input type="time" data-f="default_check_in" value="14:00" style="width:105px"></td>
     <td><input type="time" data-f="default_check_out" value="12:00" style="width:105px"></td>
@@ -823,6 +1041,31 @@ async function saveUnits(){
   }catch(e){ toast(friendlyError(e)); }
   finally{ btn.disabled = false; }
 }
+async function saveResorts(){
+  const btn = $('pSave'); btn.disabled = true;
+  try{
+    for (const tr of $('pTable').querySelectorAll('tr[data-pid]')){
+      const v = {};
+      tr.querySelectorAll('[data-f]').forEach(el => { v[el.dataset.f] = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : (el.value || null); });
+      const {error} = await S.sb.from('properties').update(v).eq('id', Number(tr.dataset.pid));
+      if (error) throw error;
+    }
+    toast('Resorts saved.'); await loadAll();
+  }catch(e){ toast(friendlyError(e)); }
+  finally{ btn.disabled = false; }
+}
+async function addSource(){
+  const name = $('srcName').value.trim();
+  if (!name){ toast('Type a source name.'); return; }
+  const sort = Math.max(0, ...S.sources.filter(x => x.sort < 99).map(x => x.sort)) + 1;
+  const {error} = await S.sb.from('sources').upsert({name, sort, active: true});
+  if (error){ toast(friendlyError(error)); return; }
+  $('srcName').value = ''; toast(name + ' added.'); await loadAll();
+}
+async function updateSource(name, patch){
+  const {error} = patch === null ? await S.sb.from('sources').delete().eq('name', name) : await S.sb.from('sources').update(patch).eq('name', name);
+  toast(error ? friendlyError(error) : 'Sources updated.'); await loadAll();
+}
 async function addStaff(){
   const email = $('sEmail').value.trim().toLowerCase(), name = $('sName').value.trim();
   if (!/^\S+@\S+\.\S+$/.test(email) || !name){ toast('Enter a valid email and a name.'); return; }
@@ -841,30 +1084,87 @@ async function updateStaff(email, patch){
 }
 
 /* ================= BOOKING MODAL ================= */
-function unitOptions(selected){
-  return S.props.map(p => `<optgroup label="${esc(p.name)}">` +
-    S.units.filter(u => u.property_id === p.id && (u.active || u.id === selected)).sort((a,b)=>a.sort-b.sort)
-      .map(u => `<option value="${u.id}" ${u.id===selected?'selected':''}>${esc(u.name)}</option>`).join('') + '</optgroup>').join('');
+const isWalkType = t => t === 'walkin';
+function unitOptions(selected, type){
+  return S.props.map(p => {
+    const list = S.units.filter(u => u.property_id === p.id && (u.active || u.id === selected) && (isWalkType(type) ? u.unlimited : !u.unlimited)).sort((a,b)=>a.sort-b.sort);
+    return list.length ? `<optgroup label="${esc(p.name)}">` + list.map(u => `<option value="${u.id}" ${u.id===selected?'selected':''}>${esc(u.name)}</option>`).join('') + '</optgroup>' : '';
+  }).join('');
+}
+function sourceOptions(current){
+  const names = S.sources.filter(x => x.active !== false).map(x => x.name);
+  if (current && !names.includes(current)) names.push(current);
+  return '<option value="">—</option>' + names.map(n => `<option ${n === current ? 'selected' : ''}>${esc(n)}</option>`).join('');
+}
+function typeTimes(type, u){
+  const p = propById(u?.property_id) || {};
+  if (type === 'day' || type === 'walkin') return [hhmm(p.day_start) || '08:00', hhmm(p.day_end) || '17:00'];
+  if (type === 'evening') return [hhmm(p.evening_start) || '18:00', hhmm(p.evening_end) || '22:00'];
+  return [hhmm(u?.default_check_in) || '14:00', hhmm(u?.default_check_out) || '12:00'];
+}
+function suggestedAmount(){
+  const u = unitById(Number($('bUnit').value)); if (!u) return '';
+  const t = S.btype, p = propById(u.property_id) || {};
+  if (t === 'walkin') return num($('bAdults').value) * num(p.walkin_adult) + num($('bKids').value) * num(p.walkin_child);
+  if (t === 'day') return u.rate_day ?? u.rate ?? '';
+  if (t === 'evening') return u.rate_evening ?? u.rate ?? '';
+  if (u.day_use) return u.rate ?? '';
+  const n = Math.max(1, daysBetween($('bIn').value, $('bOut').value) || 1);
+  return u.rate != null ? num(u.rate) * n : '';
+}
+function refreshAmount(){
+  if ($('bComp').checked){ $('bAmt').value = 0; return; }
+  if (!S.amtTouched){ const a = suggestedAmount(); $('bAmt').value = a === 0 ? '' : a; }
+}
+function setType(type, keepUnit, resetTimes){
+  S.btype = type;
+  document.querySelectorAll('#bType button').forEach(x => x.classList.toggle('on', x.dataset.type === type));
+  const prev = Number($('bUnit').value), prevU = unitById(prev);
+  let pick = keepUnit && prevU && (isWalkType(type) ? prevU.unlimited : !prevU.unlimited) ? prev : null;
+  if (!pick){
+    const prop = prevU?.property_id ?? (S.prop === 'all' ? S.props[0]?.id : S.prop);
+    const cand = S.units.filter(u => u.active && (isWalkType(type) ? u.unlimited : !u.unlimited)).sort((a,b) => (a.property_id === prop ? 0 : 1) - (b.property_id === prop ? 0 : 1) || a.sort - b.sort);
+    pick = cand[0]?.id ?? null;
+  }
+  $('bUnit').innerHTML = unitOptions(pick, type);
+  const note = $('bUnitNote');
+  if (!$('bUnit').options.length){ note.textContent = isWalkType(type) ? 'No walk-in unit yet. Add one in Settings → Units and tick "Walk-in".' : 'No units yet.'; note.classList.remove('hidden'); }
+  else note.classList.add('hidden');
+  const same = type !== 'overnight';
+  $('bOutWrap').classList.toggle('hidden', same);
+  $('bInLbl').textContent = same ? 'Date' : 'Check-in';
+  $('bInTLbl').textContent = same ? 'Start time' : 'Check-in time';
+  $('bOutTLbl').textContent = same ? 'End time' : 'Check-out time';
+  $('bPaxBreak').classList.toggle('hidden', !isWalkType(type));
+  const p = propById(unitById(Number($('bUnit').value))?.property_id) || {};
+  $('bAdultsLbl').textContent = 'Adults' + (p.walkin_adult ? ` (${peso(p.walkin_adult)})` : '');
+  $('bKidsLbl').textContent = 'Kids 3ft–12 yrs' + (p.walkin_child ? ` (${peso(p.walkin_child)})` : '');
+  if (resetTimes){ const [a, b] = typeTimes(type, unitById(Number($('bUnit').value))); $('bInT').value = a; $('bOutT').value = b; }
+  if (!S.editing && type === 'walkin' && $('bStatus').value === 'hold') $('bStatus').value = 'confirmed';
+  if (!S.editing && type === 'walkin' && !$('bSource').value) $('bSource').innerHTML = sourceOptions('Walk-in');
+  updateNights(); refreshAmount(); updateBalance();
 }
 function openBooking(b, preset){
   S.editing = b || null;
   const isNew = !b;
-  const unitId = b ? b.unit_id : (preset?.unit ?? activeUnits()[0]?.id);
+  const type = b ? btypeOf(b) : (preset?.type || (unitById(preset?.unit)?.unlimited ? 'walkin' : 'overnight'));
+  const unitId = b ? b.unit_id : (preset?.unit ?? null);
   const cin = b ? b.check_in : (preset?.date || todayISO());
   $('bTitle').textContent = isNew ? 'New booking' : 'Booking';
   $('bMeta').textContent = isNew ? '' : `Added by ${b.created_by || '—'}${b.updated_by ? ' · last edit '+b.updated_by : ''}`;
-  $('bUnit').innerHTML = unitOptions(unitId);
+  $('bUnit').innerHTML = unitOptions(unitId, type);
+  if (unitId) $('bUnit').value = unitId;
   $('bIn').value = cin;
   $('bOut').value = b ? b.check_out : addDays(cin, 1);
   $('bGuest').value = b?.guest_name || '';
   $('bPhone').value = b?.phone || '';
   $('bPax').value = b?.pax ?? '';
-  $('bStatus').value = b?.status || 'hold';
-  $('bAmt').value = b?.amount ?? (unitById(unitId)?.rate ?? '');
+  $('bAdults').value = b?.adults ?? ''; $('bKids').value = b?.children ?? ''; $('bInf').value = b?.infants ?? '';
+  $('bStatus').value = b?.status || (type === 'walkin' ? 'confirmed' : 'hold');
+  $('bComp').checked = !!b?.is_comp;
+  S.amtTouched = !isNew;
+  $('bAmt').value = b?.amount ?? '';
   $('bDep').value = b?.deposit ?? '';
-  const u0 = unitById(unitId);
-  $('bInT').value = hhmm(b ? inTime(b, u0) : (u0?.default_check_in || '14:00'));
-  $('bOutT').value = hhmm(b ? outTime(b, u0) : (u0?.default_check_out || '12:00'));
   $('bDepRef').value = b?.deposit_ref || '';
   $('bBalPaid').value = b && num(b.balance_paid) ? b.balance_paid : '';
   $('bRcpt').value = '';
@@ -874,11 +1174,13 @@ function openBooking(b, preset){
       if (data?.signedUrl && S.editing?.id === b.id){ $('bRcptView').href = data.signedUrl; $('bRcptView').classList.remove('hidden'); }
     });
   }
-  $('bSource').value = b?.source || '';
+  $('bSource').innerHTML = sourceOptions(b?.source || (type === 'walkin' ? 'Walk-in' : ''));
   $('bNotes').value = b?.notes || '';
   $('bDel').classList.toggle('hidden', isNew || S.me.role !== 'owner');
   $('bErr').classList.add('hidden');
-  updateNights();
+  setType(type, true, !b);
+  if (b){ const u0 = unitById(b.unit_id); $('bInT').value = hhmm(inTime(b, u0)); $('bOutT').value = hhmm(outTime(b, u0)); }
+  applyComp();
   updateBalance();
   $('bModal').classList.remove('hidden');
   if (isNew) setTimeout(() => $('bGuest').focus(), 50);
@@ -886,63 +1188,96 @@ function openBooking(b, preset){
 function closeBooking(){ $('bModal').classList.add('hidden'); S.editing = null; }
 function updateNights(){
   const u = unitById(Number($('bUnit').value));
-  if (u?.day_use && $('bIn').value) $('bOut').value = addDays($('bIn').value, 1);
-  $('bOut').disabled = !!u?.day_use;
+  const same = S.btype !== 'overnight' || !!u?.day_use;
+  if (same && $('bIn').value) $('bOut').value = addDays($('bIn').value, 1);
+  $('bOut').disabled = same;
   const a = $('bIn').value, b = $('bOut').value;
   const n = a && b ? daysBetween(a, b) : 0;
-  $('bNights').textContent = u?.day_use ? 'Day use' : (n > 0 ? `${n} night${n>1?'s':''}` : 'Check-out must be after check-in');
+  let txt = S.btype === 'walkin' ? 'Walk-in, same day' : S.btype === 'day' ? 'Day tour, same day' : S.btype === 'evening' ? 'Evening, same day' : u?.day_use ? 'Day use' : (n > 0 ? `${n} night${n>1?'s':''}` : 'Check-out must be after check-in');
+  // warn before saving if it clashes (the database makes the final check)
+  if (u && a && $('bInT').value && $('bOutT').value && !u.unlimited){
+    let s = tms(a, $('bInT').value), e = tms(same ? a : b, $('bOutT').value); if (e <= s) e += 86400000;
+    const c = clashes(u, [s, e], S.editing?.id);
+    if (c) txt += ` · ⚠ clashes with ${c.guest_name} (${unitById(c.unit_id)?.name})`;
+  }
+  $('bNights').textContent = txt;
+}
+function applyComp(){
+  const c = $('bComp').checked;
+  ['bAmt','bDep','bDepRef','bBalPaid','bRcpt','bMarkPaid'].forEach(id => $(id).disabled = c);
+  if (c){ $('bAmt').value = 0; $('bDep').value = ''; $('bBalPaid').value = ''; }
+  else if (!S.editing && !num($('bAmt').value)){ S.amtTouched = false; refreshAmount(); }
+  updateBalance();
+}
+function syncPax(){
+  if (S.btype !== 'walkin') return;
+  const t = num($('bAdults').value) + num($('bKids').value) + num($('bInf').value);
+  $('bPax').value = t || '';
+  refreshAmount(); updateBalance();
 }
 function formBooking(){
-  return { guest_name: $('bGuest').value.trim() || 'po', unit_id: Number($('bUnit').value),
+  return { guest_name: $('bGuest').value.trim() || 'po', unit_id: Number($('bUnit').value), booking_type: S.btype, is_comp: $('bComp').checked,
     amount: $('bAmt').value, deposit: $('bDep').value, balance_paid: $('bBalPaid').value,
     check_in: $('bIn').value, check_out: $('bOut').value, check_out_time: $('bOutT').value };
 }
 function updateBalance(){
   const f = formBooking(), bal = balanceOf(f), u = unitById(f.unit_id), el = $('bBal');
+  if (f.is_comp){ el.textContent = 'Complimentary: no payment needed.'; el.className = 'balline ok'; $('bCopyMsg').classList.add('hidden'); return; }
   if (!num(f.amount)){ el.textContent = 'Enter the total amount to track the balance.'; el.className = 'balline'; $('bCopyMsg').classList.add('hidden'); return; }
   const over = num(f.deposit) + num(f.balance_paid) - num(f.amount);
   if (over > 0.004){ el.textContent = `Payments are ${peso(over)} more than the total.`; el.className = 'balline due'; $('bCopyMsg').classList.add('hidden'); return; }
   if (bal > 0){
-    el.textContent = `Balance ${peso(bal)}: collect before check-out ${f.check_in ? fmtDate(departDate(f, u)) : ''} ${fmtTime(f.check_out_time)}`;
+    el.textContent = `Balance ${peso(bal)}: collect before ${S.btype === 'overnight' ? 'check-out' : 'they leave'} ${f.check_in ? fmtDate(departDate(f, u)) : ''} ${fmtTime(f.check_out_time)}`;
     el.className = 'balline due'; $('bCopyMsg').classList.remove('hidden');
   } else { el.textContent = 'Fully paid'; el.className = 'balline ok'; $('bCopyMsg').classList.add('hidden'); }
 }
 function onCheckInChange(){
   const a = $('bIn').value, b = $('bOut').value;
   if (a && (!b || b <= a)) $('bOut').value = addDays(a, 1);
-  updateNights();
+  updateNights(); refreshAmount(); updateBalance();
 }
 async function saveBooking(){
   if (S.saving) return;                     // double-tap guard
   const err = $('bErr'); err.classList.add('hidden');
+  const type = S.btype, u = unitById(Number($('bUnit').value)), comp = $('bComp').checked;
+  const same = type !== 'overnight' || !!u?.day_use;
+  const int = id => $(id).value === '' ? null : Math.round(Number($(id).value));
   const v = {
-    unit_id: Number($('bUnit').value),
-    check_in: $('bIn').value, check_out: $('bOut').value,
+    unit_id: Number($('bUnit').value) || null,
+    booking_type: type,
+    check_in: $('bIn').value,
+    check_out: same && $('bIn').value ? addDays($('bIn').value, 1) : $('bOut').value,
     guest_name: $('bGuest').value.trim(),
     phone: $('bPhone').value.trim() || null,
-    pax: $('bPax').value === '' ? null : Math.round(Number($('bPax').value)),
-    amount: $('bAmt').value === '' ? 0 : Number($('bAmt').value),
-    deposit: $('bDep').value === '' ? 0 : Number($('bDep').value),
-    deposit_ref: $('bDepRef').value.trim() || null,
-    balance_paid: $('bBalPaid').value === '' ? 0 : Number($('bBalPaid').value),
+    pax: int('bPax'),
+    adults: type === 'walkin' ? int('bAdults') : null,
+    children: type === 'walkin' ? int('bKids') : null,
+    infants: type === 'walkin' ? int('bInf') : null,
+    is_comp: comp,
+    amount: comp || $('bAmt').value === '' ? 0 : Number($('bAmt').value),
+    deposit: comp || $('bDep').value === '' ? 0 : Number($('bDep').value),
+    deposit_ref: comp ? null : ($('bDepRef').value.trim() || null),
+    balance_paid: comp || $('bBalPaid').value === '' ? 0 : Number($('bBalPaid').value),
     check_in_time: $('bInT').value || null,
     check_out_time: $('bOutT').value || null,
     status: $('bStatus').value,
     source: $('bSource').value || null,
     notes: $('bNotes').value.trim() || null
   };
-  const bad = !v.unit_id ? 'Pick a unit.' : !v.check_in || !v.check_out ? 'Pick the dates.' : v.check_out <= v.check_in ? 'Check-out must be after check-in.'
-    : !v.guest_name ? 'Guest name is required.' : [v.amount, v.deposit, v.balance_paid].some(x => !isFinite(x) || x < 0) ? 'Amounts must be 0 or more.'
+  const bad = !v.unit_id ? 'Pick a unit.' : !v.check_in || !v.check_out ? 'Pick the date.' : v.check_out <= v.check_in ? 'Check-out must be after check-in.'
+    : !v.guest_name ? 'Guest name is required.' : !v.check_in_time || !v.check_out_time ? 'Set the start and end times.'
+    : type === 'walkin' && !(num(v.adults) + num(v.children) + num(v.infants)) ? 'Enter how many adults / kids.'
+    : [v.amount, v.deposit, v.balance_paid].some(x => !isFinite(x) || x < 0) ? 'Amounts must be 0 or more.'
     : v.deposit + v.balance_paid - v.amount > 0.004 ? 'Payments are more than the total amount.'
     : v.pax !== null && (!isFinite(v.pax) || v.pax < 1) ? 'Pax must be 1 or more.' : null;
   if (bad){ err.textContent = bad; err.classList.remove('hidden'); return; }
   let note = '';
-  if (v.status === 'hold' && v.deposit > 0){ v.status = 'confirmed'; note = ' DP received, so it\'s now Confirmed.'; }
+  if (v.status === 'hold' && (v.deposit > 0 || comp)){ v.status = 'confirmed'; note = comp ? ' Complimentary, marked Confirmed.' : ' DP received, so it\'s now Confirmed.'; }
   const wasBal = S.editing ? balanceOf(S.editing) : null;
-  if (balanceOf(v) === 0 && v.amount > 0 && (wasBal === null || wasBal > 0)) v.balance_paid_at = new Date().toISOString();
+  if (!comp && balanceOf(v) === 0 && v.amount > 0 && (wasBal === null || wasBal > 0)) v.balance_paid_at = new Date().toISOString();
   S.saving = true; $('bSave').disabled = true; $('bSave').textContent = 'Saving…';
   try{
-    const file = $('bRcpt').files[0];
+    const file = comp ? null : $('bRcpt').files[0];
     if (file){ $('bSave').textContent = 'Uploading receipt…'; v.deposit_receipt = await uploadReceipt(file); $('bSave').textContent = 'Saving…'; }
     const res = S.editing
       ? await S.sb.from('bookings').update(v).eq('id', S.editing.id).select().single()
@@ -985,11 +1320,25 @@ function bind(){
   $('mPrev').onclick = () => { S.month = shiftMonth(S.month, -1); loadBookings(false); };
   $('mNext').onclick = () => { S.month = shiftMonth(S.month, 1); loadBookings(false); };
   $('mToday').onclick = () => { S.month = todayISO().slice(0,7); loadBookings(false); };
+  $('mLabel').onclick = openMonthView;
+  $('mLabel').onkeydown = e => { if (e.key === 'Enter') openMonthView(); };
+  $('mvClose').onclick = () => $('mModal').classList.add('hidden');
+  $('mModal').onclick = e => {
+    if (e.target === $('mModal')){ $('mModal').classList.add('hidden'); return; }
+    const day = e.target.closest('[data-day]');
+    if (day){ S.mvSel = day.dataset.day; renderMonthView(); return; }
+    const o = e.target.closest('[data-open]');
+    if (o){ const b = S.bookings.find(x => x.id === o.dataset.open); if (b) openBooking(b); return; }
+    if (e.target.id === 'mvNew') openBooking(null, {date: S.mvSel});
+  };
+  $('mvPrev').onclick = () => { S.mvMonth = shiftMonth(S.mvMonth, -1); S.mvSel = S.mvMonth + '-01'; S.month = S.mvMonth; loadBookings(false); };
+  $('mvNext').onclick = () => { S.mvMonth = shiftMonth(S.mvMonth, 1); S.mvSel = S.mvMonth + '-01'; S.month = S.mvMonth; loadBookings(false); };
   $('btnNew').onclick = () => openBooking(null);
   $('calWrap').onclick = e => {
     const uc = e.target.closest('td.unit[data-unit]');
     if (uc){ openUnitInfo(Number(uc.dataset.unit)); return; }
     const td = e.target.closest('td.d'); if (!td) return;
+    if (td.dataset.walk){ S.mvMonth = S.month; S.mvSel = td.dataset.d; renderMonthView(); $('mModal').classList.remove('hidden'); return; }
     if (td.dataset.b){ const b = S.bookings.find(x => x.id === td.dataset.b); if (b) openBooking(b); }
     else openBooking(null, {unit: Number(td.dataset.u), date: td.dataset.d});
   };
@@ -999,6 +1348,7 @@ function bind(){
   $('uiBook').onclick = () => {
     const id = Number($('uiBook').dataset.unit); $('uModal').classList.add('hidden');
     const today = todayISO(), u = unitById(id);
+    if (u?.unlimited){ openBooking(null, {unit: id, date: today, type: 'walkin'}); return; }
     let d = today; for (let i = 0; i < 400 && occupant(u, d); i++) d = addDays(d, 1);   // first free night
     openBooking(null, {unit: id, date: d});
   };
@@ -1006,8 +1356,8 @@ function bind(){
   $('fIn').onchange = () => { if ($('fIn').value && (!$('fOut').value || $('fOut').value <= $('fIn').value)) $('fOut').value = addDays($('fIn').value, 1); };
   $('fResult').onclick = e => {
     const b = e.target.closest('[data-book]'); if (!b) return;
-    openBooking(null, {unit: Number(b.dataset.book), date: $('fIn').value});
-    $('bOut').value = $('fOut').value; $('bPax').value = $('fPax').value; updateNights();
+    openBooking(null, {unit: Number(b.dataset.book), date: $('fIn').value, type: 'overnight'});
+    $('bOut').value = $('fOut').value; $('bPax').value = $('fPax').value; updateNights(); refreshAmount(); updateBalance();
   };
   $('fCopy').onclick = copyMonthText;
 
@@ -1016,6 +1366,10 @@ function bind(){
 
   $('uAdd').onclick = addUnitRow;
   $('uSave').onclick = saveUnits;
+  $('pSave').onclick = saveResorts;
+  $('srcAdd').onclick = addSource;
+  $('srcTable').onclick = e => { const d = e.target.closest('[data-src-del]'); if (d && confirm(`Remove "${d.dataset.srcDel}" from the list? Old bookings keep it.`)) updateSource(d.dataset.srcDel, null); };
+  $('srcTable').onchange = e => { const a = e.target.dataset.srcActive; if (a) updateSource(a, {active: e.target.checked}); };
   $('sAdd').onclick = addStaff;
   $('sTable').onchange = e => {
     const r = e.target.dataset.staffRole, a = e.target.dataset.staffActive;
@@ -1023,12 +1377,16 @@ function bind(){
     if (a) updateStaff(a, {active: e.target.checked});
   };
 
+  $('bType').onclick = e => { const t = e.target.closest('[data-type]'); if (t && t.dataset.type !== S.btype){ S.amtTouched = !!S.editing && S.amtTouched; setType(t.dataset.type, true, true); } };
   $('bUnit').onchange = () => {
     const u = unitById(Number($('bUnit').value));
-    if (!S.editing && u?.rate) $('bAmt').value = u.rate;
-    if (!S.editing && u){ $('bInT').value = hhmm(u.default_check_in) || '14:00'; $('bOutT').value = hhmm(u.default_check_out) || '12:00'; }
-    updateNights(); updateBalance();
+    if (!S.editing && u){ const [a, b] = typeTimes(S.btype, u); $('bInT').value = a; $('bOutT').value = b; }
+    updateNights(); refreshAmount(); updateBalance();
   };
+  $('bAmt').addEventListener('input', () => { S.amtTouched = true; });
+  $('bComp').onchange = applyComp;
+  ['bAdults','bKids','bInf'].forEach(id => $(id).addEventListener('input', syncPax));
+  ['bInT','bOutT'].forEach(id => $(id).addEventListener('input', updateNights));
   ['bAmt','bDep','bBalPaid','bOutT','bIn','bOut','bGuest'].forEach(id => $(id).addEventListener('input', updateBalance));
   $('bMarkPaid').onclick = () => {
     const rest = Math.max(0, num($('bAmt').value) - num($('bDep').value));
@@ -1042,15 +1400,15 @@ function bind(){
     if (o){ const b = S.bookings.find(x => x.id === o.dataset.open); if (b) openBooking(b); }
   };
   $('bIn').onchange = onCheckInChange;
-  $('bOut').onchange = updateNights;
+  $('bOut').onchange = () => { updateNights(); refreshAmount(); updateBalance(); };
   $('bSave').onclick = saveBooking;
   $('bClose').onclick = closeBooking;
   $('bDel').onclick = deleteBooking;
   $('bModal').onclick = e => { if (e.target === $('bModal')) closeBooking(); };
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (!$('bModal').classList.contains('hidden')) closeBooking();
-    $('uModal').classList.add('hidden');
+    if (!$('bModal').classList.contains('hidden')){ closeBooking(); return; }
+    $('uModal').classList.add('hidden'); $('mModal').classList.add('hidden');
   });
 }
 
