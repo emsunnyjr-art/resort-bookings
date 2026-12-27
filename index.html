@@ -136,6 +136,27 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 .btype{font-size:10px;border-radius:5px;padding:1px 5px;margin-left:4px;background:#e7f2ef;color:var(--brand);white-space:nowrap}
 .btype.comp{background:#efe3fa;color:#5b2a86}
 .sheet.wide{max-width:760px}
+.ar{font-size:13px;color:#111;background:#fff}
+.ar .hd{text-align:center;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:10px}
+.ar .hd .t{font-size:18px;font-weight:800;letter-spacing:.5px}
+.ar .hd .r{font-size:15px;font-weight:700;margin-top:2px}
+.ar .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:8px}
+.ar table{width:100%;border-collapse:collapse;margin:6px 0}
+.ar td{padding:5px 4px;border-bottom:1px solid #ddd;vertical-align:top}
+.ar td.k{color:#555;width:42%}
+.ar td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ar tr.tot td{font-weight:800;border-top:2px solid #111;border-bottom:0}
+.ar .sig{display:flex;gap:16px;margin-top:28px}
+.ar .sig div{flex:1;border-top:1px solid #111;padding-top:4px;text-align:center;font-size:12px}
+.ar .foot{font-size:10.5px;color:#555;margin-top:12px;text-align:center}
+@media print{
+  body{background:#fff}
+  body > *{display:none!important}
+  body > #rModal{display:block!important;position:static;background:none}
+  #rModal .sheet{max-width:none;max-height:none;border-radius:0;padding:0;box-shadow:none}
+  #rModal .noprint{display:none!important}
+  @page{size:A5;margin:12mm}
+}
 </style>
 </head>
 <body>
@@ -336,6 +357,10 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
       <div><label for="bGuest">Guest name *</label><input id="bGuest" type="text" autocomplete="off"></div>
       <div><label for="bPhone">Phone / FB name</label><input id="bPhone" type="text" autocomplete="off"></div>
     </div>
+    <div class="grid2">
+      <div><label for="bBookedBy">Booking placed by</label><input id="bBookedBy" type="text" placeholder="Same as guest" autocomplete="off"></div>
+      <div><label for="bPayor">Payor name (who paid)</label><input id="bPayor" type="text" placeholder="Same as guest" autocomplete="off"></div>
+    </div>
     <div id="bPaxBreak" class="hidden">
       <div class="grid2">
         <div><label for="bAdults" id="bAdultsLbl">Adults</label><input id="bAdults" type="number" min="0" inputmode="numeric"></div>
@@ -363,7 +388,8 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
         <div><label for="bDep">Down payment (DP) ₱</label><input id="bDep" type="number" min="0" step="0.01" inputmode="decimal"></div>
       </div>
       <div class="grid2">
-        <div><label for="bDepRef">DP reference no.</label><input id="bDepRef" type="text" placeholder="GCash / bank ref" autocomplete="off"></div>
+        <div><label for="bDepRef">DP reference no.</label><input id="bDepRef" type="text" placeholder="GCash / bank ref" autocomplete="off">
+          <label for="bDepDate">DP date</label><input id="bDepDate" type="date"></div>
         <div><label for="bRcpt">DP receipt photo</label><input id="bRcpt" type="file" accept="image/*">
           <a id="bRcptView" class="rlink hidden" target="_blank" rel="noopener">View saved receipt</a></div>
       </div>
@@ -381,9 +407,23 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
     <div id="bErr" class="err hidden"></div>
     <div class="actions">
       <button class="btn pri grow" id="bSave">Save</button>
+      <button class="btn hidden" id="bAck">Receipt</button>
       <button class="btn" id="bClose">Close</button>
       <button class="btn warn hidden" id="bDel">Delete</button>
     </div>
+  </div>
+</div>
+
+<!-- ACKNOWLEDGMENT RECEIPT -->
+<div class="modal hidden" id="rModal">
+  <div class="sheet">
+    <div class="ar" id="rBody"></div>
+    <div class="actions noprint">
+      <button class="btn pri grow" id="rPrint">Print / Save PDF</button>
+      <button class="btn" id="rCopy">Copy text</button>
+      <button class="btn" id="rClose">Close</button>
+    </div>
+    <p class="small muted noprint" style="margin-bottom:0">On iPhone: tap Print / Save PDF, then share the preview to Messenger or Files.</p>
   </div>
 </div>
 
@@ -960,8 +1000,10 @@ function renderList(){
 /* ================= SETTINGS (owner) ================= */
 async function renderSettings(){
   const t = (v, d) => hhmm(v) || d;
-  $('pTable').innerHTML = '<tr><th>Resort</th><th>Day tour</th><th>Evening</th><th>Walk-in adult ₱</th><th>Walk-in kid ₱</th></tr>' +
+  $('pTable').innerHTML = '<tr><th>Resort</th><th>Address (for receipts)</th><th>Contact no.</th><th>Day tour</th><th>Evening</th><th>Walk-in adult ₱</th><th>Walk-in kid ₱</th></tr>' +
     S.props.map(p => `<tr data-pid="${p.id}"><td><b>${esc(p.name)}</b></td>
+      <td><input type="text" data-f="address" value="${esc(p.address || '')}" style="min-width:160px"></td>
+      <td><input type="text" data-f="contact" value="${esc(p.contact || '')}" style="min-width:110px"></td>
       <td><input type="time" data-f="day_start" value="${t(p.day_start,'08:00')}" style="width:100px"> – <input type="time" data-f="day_end" value="${t(p.day_end,'17:00')}" style="width:100px"></td>
       <td><input type="time" data-f="evening_start" value="${t(p.evening_start,'18:00')}" style="width:100px"> – <input type="time" data-f="evening_end" value="${t(p.evening_end,'22:00')}" style="width:100px"></td>
       <td><input type="number" data-f="walkin_adult" value="${p.walkin_adult ?? ''}" style="width:80px"></td>
@@ -1166,6 +1208,10 @@ function openBooking(b, preset){
   $('bAmt').value = b?.amount ?? '';
   $('bDep').value = b?.deposit ?? '';
   $('bDepRef').value = b?.deposit_ref || '';
+  $('bDepDate').value = b?.deposit_date || '';
+  $('bBookedBy').value = b?.booked_by || '';
+  $('bPayor').value = b?.payor_name || '';
+  $('bAck').classList.toggle('hidden', isNew);
   $('bBalPaid').value = b && num(b.balance_paid) ? b.balance_paid : '';
   $('bRcpt').value = '';
   $('bRcptView').classList.add('hidden');
@@ -1204,7 +1250,7 @@ function updateNights(){
 }
 function applyComp(){
   const c = $('bComp').checked;
-  ['bAmt','bDep','bDepRef','bBalPaid','bRcpt','bMarkPaid'].forEach(id => $(id).disabled = c);
+  ['bAmt','bDep','bDepRef','bDepDate','bBalPaid','bRcpt','bMarkPaid'].forEach(id => $(id).disabled = c);
   if (c){ $('bAmt').value = 0; $('bDep').value = ''; $('bBalPaid').value = ''; }
   else if (!S.editing && !num($('bAmt').value)){ S.amtTouched = false; refreshAmount(); }
   updateBalance();
@@ -1257,6 +1303,9 @@ async function saveBooking(){
     amount: comp || $('bAmt').value === '' ? 0 : Number($('bAmt').value),
     deposit: comp || $('bDep').value === '' ? 0 : Number($('bDep').value),
     deposit_ref: comp ? null : ($('bDepRef').value.trim() || null),
+    deposit_date: comp ? null : ($('bDepDate').value || null),
+    booked_by: $('bBookedBy').value.trim() || null,
+    payor_name: $('bPayor').value.trim() || null,
     balance_paid: comp || $('bBalPaid').value === '' ? 0 : Number($('bBalPaid').value),
     check_in_time: $('bInT').value || null,
     check_out_time: $('bOutT').value || null,
@@ -1271,6 +1320,7 @@ async function saveBooking(){
     : v.deposit + v.balance_paid - v.amount > 0.004 ? 'Payments are more than the total amount.'
     : v.pax !== null && (!isFinite(v.pax) || v.pax < 1) ? 'Pax must be 1 or more.' : null;
   if (bad){ err.textContent = bad; err.classList.remove('hidden'); return; }
+  if (v.deposit > 0 && !v.deposit_date) v.deposit_date = todayISO();
   let note = '';
   if (v.status === 'hold' && (v.deposit > 0 || comp)){ v.status = 'confirmed'; note = comp ? ' Complimentary, marked Confirmed.' : ' DP received, so it\'s now Confirmed.'; }
   const wasBal = S.editing ? balanceOf(S.editing) : null;
@@ -1289,6 +1339,74 @@ async function saveBooking(){
   }catch(e){ err.textContent = friendlyError(e); err.classList.remove('hidden'); }
   finally{ S.saving = false; $('bSave').disabled = false; $('bSave').textContent = 'Save'; }
 }
+/* ---------- Acknowledgment receipt ---------- */
+const arNo = b => b.ref_no ? 'AR-' + String(b.ref_no).padStart(5, '0') : 'AR-' + String(b.id).slice(0, 8).toUpperCase();
+const fmtLong = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', {month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
+const manilaDate = ts => new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(ts));
+function receiptData(b){
+  const u = unitById(b.unit_id), p = propById(u?.property_id) || {};
+  const same = sameDay(b, u), n = daysBetween(b.check_in, b.check_out);
+  const stay = same
+    ? `${fmtLong(b.check_in)}, ${fmtTime(inTime(b, u))} – ${fmtTime(outTime(b, u))}`
+    : `${fmtLong(b.check_in)} ${fmtTime(inTime(b, u))} to ${fmtLong(b.check_out)} ${fmtTime(outTime(b, u))} (${n} night${n > 1 ? 's' : ''})`;
+  const received = num(b.deposit) + num(b.balance_paid);
+  return { u, p, stay, received,
+    no: arNo(b), issued: fmtLong(todayISO()),
+    booked: b.created_at ? fmtLong(manilaDate(b.created_at)) : '',
+    payor: b.payor_name || b.guest_name, placedBy: b.booked_by || b.guest_name,
+    pax: paxOf(b) ? `${paxOf(b)} pax` + (btypeOf(b) === 'walkin' ? ` (${num(b.adults)} adult, ${num(b.children)} kid, ${num(b.infants)} free)` : '') : '',
+    type: TYPE_LABEL[btypeOf(b)] };
+}
+function renderReceipt(b){
+  const r = receiptData(b), bal = balanceOf(b);
+  const row = (k, v, cls = '') => v ? `<tr><td class="k">${k}</td><td class="${cls}">${v}</td></tr>` : '';
+  const money = (k, v, cls = '') => `<tr class="${cls}"><td class="k">${k}</td><td class="n">${peso(v)}</td></tr>`;
+  $('rBody').innerHTML = `
+    <div class="hd"><div class="t">ACKNOWLEDGMENT RECEIPT</div>
+      <div class="r">${esc(r.p.name || '')}</div>
+      <div class="small">${esc([r.p.address, r.p.contact].filter(Boolean).join(' · '))}</div></div>
+    <div class="meta"><span><b>No.</b> ${esc(r.no)}</span><span><b>Date issued:</b> ${esc(r.issued)}</span></div>
+    <table>
+      ${row('Received from (payor)', '<b>' + esc(r.payor) + '</b>')}
+      ${row('Guest name', esc(b.guest_name))}
+      ${row('Booking placed by', esc(r.placedBy))}
+      ${row('Date booked', esc(r.booked))}
+      ${row('Date of stay / reservation', esc(r.stay))}
+      ${row('Unit', esc(r.u?.name || ''))}
+      ${row('Booking type', esc(r.type))}
+      ${row('Guests', esc(r.pax))}
+      ${row('Booked via', esc(b.source || ''))}
+    </table>
+    <table>
+      ${b.is_comp ? `<tr class="tot"><td class="k">Complimentary</td><td class="n">${peso(0)}</td></tr>` : `
+      ${money('Total amount', b.amount)}
+      ${num(b.deposit) ? `<tr><td class="k">Down payment${b.deposit_date ? ' (' + esc(fmtLong(b.deposit_date)) + ')' : ''}${b.deposit_ref ? '<br><span class="small">Ref: ' + esc(b.deposit_ref) + '</span>' : ''}</td><td class="n">${peso(b.deposit)}</td></tr>` : ''}
+      ${num(b.balance_paid) ? money('Balance paid', b.balance_paid) : ''}
+      ${money('Total received', r.received, 'tot')}
+      <tr><td class="k">${bal > 0 ? 'Remaining balance, due before check-out' : 'Remaining balance'}</td><td class="n"><b>${bal > 0 ? peso(bal) : 'Fully paid'}</b></td></tr>`}
+    </table>
+    <div class="sig"><div>${esc(S.me?.name || '')}<br>Received by</div><div>${esc(r.payor)}<br>Payor</div></div>
+    <div class="foot">This acknowledges payment for the reservation above. It is not an official receipt.</div>`;
+}
+function receiptText(b){
+  const r = receiptData(b), bal = balanceOf(b);
+  return [`ACKNOWLEDGMENT RECEIPT — ${r.p.name || ''}`, `No. ${r.no} · Issued ${r.issued}`, '',
+    `Received from: ${r.payor}`, `Guest: ${b.guest_name}`, `Booking placed by: ${r.placedBy}`, `Date booked: ${r.booked}`,
+    `Stay: ${r.stay}`, `Unit: ${r.u?.name || ''} (${r.type})`, r.pax ? `Guests: ${r.pax}` : '', '',
+    b.is_comp ? 'Complimentary (no charge)' : [`Total: ${peso(b.amount)}`,
+      num(b.deposit) ? `DP: ${peso(b.deposit)}${b.deposit_date ? ' on ' + fmtLong(b.deposit_date) : ''}${b.deposit_ref ? ' (ref ' + b.deposit_ref + ')' : ''}` : '',
+      num(b.balance_paid) ? `Balance paid: ${peso(b.balance_paid)}` : '',
+      `Total received: ${peso(r.received)}`, bal > 0 ? `Remaining balance: ${peso(bal)} (please settle before check-out)` : 'Fully paid'].filter(Boolean).join('\n'),
+    '', `Received by: ${S.me?.name || ''}`, 'Salamat po! 🌿'].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+function openReceipt(){
+  const b = S.editing && S.bookings.find(x => x.id === S.editing.id);
+  if (!b){ toast('Save the booking first.'); return; }
+  S.receipt = b;
+  renderReceipt(b);
+  $('rModal').classList.remove('hidden');
+}
+
 async function deleteBooking(){
   if (!S.editing || !confirm(`Delete ${S.editing.guest_name}'s booking for good? (To keep a record, set Status to Cancelled instead.)`)) return;
   const {error} = await S.sb.from('bookings').delete().eq('id', S.editing.id);
@@ -1404,9 +1522,16 @@ function bind(){
   $('bSave').onclick = saveBooking;
   $('bClose').onclick = closeBooking;
   $('bDel').onclick = deleteBooking;
+  $('bAck').onclick = openReceipt;
+  $('rClose').onclick = () => $('rModal').classList.add('hidden');
+  $('rModal').onclick = e => { if (e.target === $('rModal')) $('rModal').classList.add('hidden'); };
+  $('rPrint').onclick = () => window.print();
+  $('rCopy').onclick = () => S.receipt && copyText(receiptText(S.receipt), 'Receipt copied. Paste it in Messenger.');
+  $('bDep').addEventListener('input', () => { if (num($('bDep').value) > 0 && !$('bDepDate').value) $('bDepDate').value = todayISO(); });
   $('bModal').onclick = e => { if (e.target === $('bModal')) closeBooking(); };
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (!$('rModal').classList.contains('hidden')){ $('rModal').classList.add('hidden'); return; }
     if (!$('bModal').classList.contains('hidden')){ closeBooking(); return; }
     $('uModal').classList.add('hidden'); $('mModal').classList.add('hidden');
   });
