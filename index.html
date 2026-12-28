@@ -27,9 +27,26 @@ header .who{font-size:12px;opacity:.85}
 .btn:disabled{opacity:.5}
 .ghost{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff}
 nav.tabs{display:flex;gap:4px;margin-top:8px;overflow-x:auto}
-nav.tabs button{flex:1;min-width:max-content;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:7px 10px;cursor:pointer}
+nav.tabs button{flex:1;min-width:0;font-size:13px;white-space:nowrap;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:7px 4px;cursor:pointer}
 nav.tabs button.on{background:#fff;color:var(--brand);font-weight:600}
 main{padding:12px;max-width:1100px;margin:0 auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:8px;cursor:pointer;font-size:14px}.seg button.on{background:var(--brand);color:#fff}
+.rvnav{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+.rvtot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rvtot div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.rvtot small{display:block;color:var(--mute);font-size:11px}.rvtot b{font-size:17px}
+.rvtot .big{grid-column:1/-1;background:var(--brand2);border-color:var(--brand2)}.rvtot .big b{font-size:22px;color:var(--brand)}
+.rvlegend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mute);margin:12px 0 4px}
+.k{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.k.dp,.seg2.dp{background:#0f5c4d}.k.bp,.seg2.bp{background:#6fb7a5}.k.nc,.seg2.nc{background:#f2b64a}
+.rvchart{display:flex;align-items:flex-end;gap:4px;height:200px;padding-top:4px;border-bottom:1px solid var(--line)}
+.rvcol{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;cursor:pointer;position:relative}
+.rvcol .stack{display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden}
+.rvcol .v{font-size:9px;text-align:center;color:var(--mute);white-space:nowrap;letter-spacing:-.2px}.rvcol:last-child .v{text-align:right}
+.rvcol.sel .stack{outline:2px solid var(--ink);outline-offset:1px}
+.rvlbls{display:flex;gap:4px}.rvlbls span{flex:1;min-width:0;text-align:center;font-size:10px;color:var(--mute);padding-top:3px;white-space:nowrap;overflow:hidden}
+.rvtable{width:100%;font-size:12px}.rvtable td,.rvtable th{text-align:right;white-space:nowrap;padding:6px 3px}.rvtable td:first-child,.rvtable th:first-child{text-align:left}
+.rvtable tr.sel td{background:var(--brand2)}.rvtable tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -238,7 +255,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 <div id="appView" class="hidden">
   <header>
     <div class="row">
-      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-27 v13</span></h1>
+      <h1>Resort Bookings <span style="font-size:10px;opacity:.6;font-weight:400">2026-12-28 v15</span></h1>
       <span class="who" id="whoAmI"></span>
       <button class="btn sm ghost" id="btnOut">Sign out</button>
     </div>
@@ -246,6 +263,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
       <button data-tab="cal" class="on">Calendar</button>
       <button data-tab="find">Find dates</button>
       <button data-tab="list">Bookings</button>
+      <button data-tab="rev">Revenue</button>
       <button data-tab="set" id="tabSet" class="hidden">Settings</button>
     </nav>
   </header>
@@ -321,6 +339,22 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
         </select>
       </div>
       <div class="card" id="lBox"></div>
+    </section>
+
+    <!-- REVENUE -->
+    <section id="tab-rev" class="hidden">
+      <div class="card">
+        <div class="seg" id="rvSeg">
+          <button data-rv="week">Week</button><button data-rv="month" class="on">Month</button><button data-rv="year">Year</button>
+        </div>
+        <div class="rvnav"><button class="btn sm" id="rvPrev">‹</button><b id="rvTitle"></b><button class="btn sm" id="rvNext">›</button></div>
+        <div class="rvtot" id="rvTot"></div>
+        <div class="rvlegend"><span><i class="k dp"></i>DP collected</span><span><i class="k bp"></i>Balance collected</span><span><i class="k nc"></i>Not collected</span></div>
+        <div class="rvchart" id="rvChart"></div>
+        <p class="small muted" style="margin:6px 0 0">Counted by check-in date. Cancelled bookings are left out; complimentary stays count as ₱0. Tap a bar for its bookings.</p>
+      </div>
+      <div class="card"><div class="scroll"><table class="set rvtable" id="rvTable"></table></div></div>
+      <div class="card hidden" id="rvDetail"></div>
     </section>
 
     <!-- SETTINGS -->
@@ -528,6 +562,7 @@ td.d .more{position:absolute;right:2px;bottom:1px;font-size:9px;z-index:2}
 /* ================= CONFIG ================= */
 // Paste from Supabase > Project Settings > API (Project URL + publishable/anon key). Never the service_role key.
 const CONFIG = {
+  RECEIVED_BY: 'Villa Adriana',   // name shown as "Received by" on every receipt
   SUPABASE_URL: 'https://ymwjbcmfqzlmkmxjgscp.supabase.co',
   SUPABASE_KEY: 'sb_publishable_qn0MN3upAQn-m8oLKaoLqg_fSSkXT_P'
 };
@@ -720,6 +755,7 @@ async function loadAll(){
 async function loadBookings(force){
   // Window: 2 months back from the shown month through 14 months ahead.
   const from = shiftMonth(S.month, -2) + '-01', to = shiftMonth(S.month, 14) + '-01';
+  if (force) RV.fetched = null;
   if (!force && S.loadedFrom && from >= S.loadedFrom && to <= S.loadedTo){ renderAll(); return; }
   const {data, error} = await S.sb.from('bookings').select('*')
     .lt('check_in', to).gt('check_out', from).order('check_in').limit(5000);
@@ -743,6 +779,7 @@ function renderAll(){
   if (S.tab === 'find') renderFindMonth();
   if (S.tab === 'list') renderList();
   if (S.tab === 'set') renderSettings();
+  if (S.tab === 'rev') renderRevenue();
   if (!$('mModal').classList.contains('hidden')) renderMonthView();
 }
 function renderPropChips(){
@@ -1676,6 +1713,90 @@ function openShare(title, text, booking, subject, pdf){
   }).join('');
   $('shModal').classList.remove('hidden');
 }
+/* ---------- Revenue report ---------- */
+// Periods: week view = weeks (Mon–Sun) of one month; month view = 12 months of one year; year view = 5 years.
+const RV = {view: 'month', anchor: null, sel: null, rows: [], fetched: null};
+function rvMoney(b){
+  if (b.is_comp) return {dp: 0, bp: 0, nc: 0};
+  const dp = num(b.deposit), bp = num(b.balance_paid);
+  return {dp, bp, nc: balanceOf(b)};
+}
+const pesoK = n => n >= 1e6 ? '₱' + (n/1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1000 ? '₱' + (n/1000).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'k' : n ? '₱' + Math.round(n) : '';
+function mondayOf(iso){ const d = new Date(iso + 'T00:00:00Z'); return addDays(iso, -((d.getUTCDay() + 6) % 7)); }
+function rvPeriods(){
+  const a = RV.anchor;
+  if (RV.view === 'year'){
+    const y = Number(a.slice(0,4));
+    return {title: `${y-4} – ${y}`, from: `${y-4}-01-01`, to: `${y+1}-01-01`,
+      list: [0,1,2,3,4].map(i => ({key: String(y-4+i), label: String(y-4+i), from: `${y-4+i}-01-01`, to: `${y-3+i}-01-01`}))};
+  }
+  if (RV.view === 'month'){
+    const y = a.slice(0,4);
+    return {title: y, from: `${y}-01-01`, to: `${Number(y)+1}-01-01`,
+      list: Array.from({length: 12}, (_, i) => { const ym = `${y}-${String(i+1).padStart(2,'0')}`;
+        return {key: ym, label: new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-PH', {month: 'short', timeZone: 'UTC'}), long: fmtMonth(ym), from: ym + '-01', to: shiftMonth(ym, 1) + '-01'}; })};
+  }
+  const ym = a.slice(0,7), end = shiftMonth(ym, 1) + '-01', list = [];
+  for (let w = mondayOf(ym + '-01'); w < end; w = addDays(w, 7)){
+    const f = w < ym + '-01' ? ym + '-01' : w, t = addDays(w, 7) > end ? end : addDays(w, 7);
+    const sd = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-PH', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+    list.push({key: f, label: sd(f).replace(/^\w+ /, ''), long: `${sd(f)} – ${sd(addDays(t, -1))}`, from: f, to: t});
+  }
+  return {title: fmtMonth(ym), from: ym + '-01', to: end, list};
+}
+async function renderRevenue(){
+  if (!RV.anchor) RV.anchor = todayISO();
+  const P = rvPeriods(), key = [P.from, P.to].join('|');
+  $('rvTitle').textContent = P.title;
+  document.querySelectorAll('#rvSeg button').forEach(b => b.classList.toggle('on', b.dataset.rv === RV.view));
+  if (RV.fetched !== key){
+    $('rvChart').innerHTML = '<p class="muted small" style="align-self:center;margin:auto">Loading…</p>';
+    const {data, error} = await S.sb.from('bookings').select('*').gte('check_in', P.from).lt('check_in', P.to).neq('status', 'cancelled').order('check_in').limit(10000);
+    if (error){ $('rvChart').innerHTML = `<p class="small" style="margin:auto">${esc(friendlyError(error))}</p>`; return; }
+    RV.rows = data; RV.fetched = key;
+  }
+  const scope = b => { const u = unitById(b.unit_id); return u && (S.prop === 'all' || u.property_id === S.prop); };
+  const rows = RV.rows.filter(scope);
+  const per = P.list.map(p => {
+    const bs = rows.filter(b => b.check_in >= p.from && b.check_in < p.to), t = {dp: 0, bp: 0, nc: 0};
+    bs.forEach(b => { const m = rvMoney(b); t.dp += m.dp; t.bp += m.bp; t.nc += m.nc; });
+    return {...p, ...t, total: t.dp + t.bp + t.nc, n: bs.length, comp: bs.filter(b => b.is_comp).length, noDP: bs.filter(b => !b.is_comp && num(b.deposit) === 0 && b.status === 'hold').length, bs};
+  });
+  const T = per.reduce((a, p) => ({dp: a.dp + p.dp, bp: a.bp + p.bp, nc: a.nc + p.nc, total: a.total + p.total, n: a.n + p.n, comp: a.comp + p.comp, noDP: a.noDP + p.noDP}), {dp:0,bp:0,nc:0,total:0,n:0,comp:0,noDP:0});
+  const scopeName = S.prop === 'all' ? 'Both resorts' : propById(S.prop)?.name || '';
+  $('rvTot').innerHTML = `
+    <div class="big"><small>Total revenue incl. DP · ${esc(scopeName)} · ${esc(P.title)}</small><b>${peso(T.total)}</b><small>${T.n} booking${T.n === 1 ? '' : 's'}${T.comp ? ` · ${T.comp} complimentary` : ''}</small></div>
+    <div><small>Collected (DP + balance)</small><b>${peso(T.dp + T.bp)}</b></div>
+    <div><small>Not collected</small><b style="color:#a86a00">${peso(T.nc)}</b>${T.noDP ? `<small>${T.noDP} on hold with no DP yet</small>` : ''}</div>
+    <div><small>DP collected</small><b>${peso(T.dp)}</b></div>
+    <div><small>Balance collected</small><b>${peso(T.bp)}</b></div>`;
+  const max = Math.max(1, ...per.map(p => p.total));
+  $('rvChart').innerHTML = per.map(p => `<div class="rvcol ${RV.sel === p.key ? 'sel' : ''}" data-rvp="${p.key}" title="${esc(p.long || p.label)}: ${peso(p.total)}">
+      <div class="v">${pesoK(p.total)}</div>
+      <div class="stack" style="height:calc((100% - 14px) * ${p.total / max})">
+        <div class="seg2 dp" style="flex:${p.dp}"></div><div class="seg2 bp" style="flex:${p.bp}"></div><div class="seg2 nc" style="flex:${p.nc}"></div>
+      </div></div>`).join('');
+  let lb = $('rvLbls'); if (!lb){ lb = document.createElement('div'); lb.id = 'rvLbls'; lb.className = 'rvlbls'; $('rvChart').after(lb); }
+  lb.innerHTML = per.map(p => `<span>${esc(p.label)}</span>`).join('');
+  const colName = RV.view === 'week' ? 'Week' : RV.view === 'month' ? 'Month' : 'Year';
+  $('rvTable').innerHTML = `<thead><tr><th>${colName}</th><th>DP</th><th>Bal. paid</th><th>Not coll.</th><th>Total</th></tr></thead><tbody>` +
+    per.map(p => `<tr class="${RV.sel === p.key ? 'sel' : ''}" data-rvp="${p.key}" style="cursor:pointer"><td>${esc(RV.view === 'week' ? p.long.replace(/^\w+ /, '').replace(/ \w+ /, ' ') : p.label)}</td><td>${peso(p.dp)}</td><td>${peso(p.bp)}</td><td>${peso(p.nc)}</td><td><b>${peso(p.total)}</b></td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>Total</td><td>${peso(T.dp)}</td><td>${peso(T.bp)}</td><td>${peso(T.nc)}</td><td>${peso(T.total)}</td></tr></tfoot>`;
+  const sp = per.find(p => p.key === RV.sel);
+  $('rvDetail').classList.toggle('hidden', !sp);
+  if (sp){
+    $('rvDetail').innerHTML = `<b>${esc(sp.long || sp.label)}</b> · ${sp.n} booking${sp.n === 1 ? '' : 's'}` + (sp.bs.length ? sp.bs.map(b => { const m = rvMoney(b), u = unitById(b.unit_id);
+      return `<div class="due-item"><div class="main" data-open="${b.id}"><b>${esc(b.guest_name)}</b> <span class="small muted">${esc(fmtDate(b.check_in))} · ${esc(u?.name || '')}</span><br>
+        <span class="small">${b.is_comp ? 'Complimentary' : `DP ${peso(m.dp)} · Balance paid ${peso(m.bp)} · <span style="color:#a86a00">Not collected ${peso(m.nc)}</span> · <b>Total ${peso(m.dp + m.bp + m.nc)}</b>`}</span></div></div>`; }).join('') : '<p class="muted small">No bookings.</p>');
+  }
+}
+function rvShift(n){
+  const a = RV.anchor;
+  if (RV.view === 'week') RV.anchor = shiftMonth(a.slice(0,7), n) + '-01';
+  else RV.anchor = (Number(a.slice(0,4)) + n * (RV.view === 'year' ? 5 : 1)) + a.slice(4);
+  RV.sel = null; renderRevenue();
+}
+
 /* ---------- Receipt as PDF (made on the phone) ---------- */
 async function receiptPdf(b){
   if (!window.html2canvas) await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
@@ -1780,7 +1901,7 @@ function renderReceipt(b){
       ${money('Total received', r.received, 'tot')}
       <tr><td class="k">${bal > 0 ? 'Remaining balance, due before check-out' : 'Remaining balance'}</td><td class="n"><b>${bal > 0 ? peso(bal) : 'Fully paid'}</b></td></tr>`}
     </table>
-    <div class="sig"><div>${esc(S.me?.name || '')}<br>Received by</div><div>${esc(r.payor)}<br>Payor</div></div>
+    <div class="sig"><div>${esc(CONFIG.RECEIVED_BY)}<br>Received by</div><div>${esc(r.payor)}<br>Payor</div></div>
     <div class="foot">This acknowledges payment for the reservation above. It is not an official receipt.</div>`;
 }
 function receiptText(b){
@@ -1792,7 +1913,7 @@ function receiptText(b){
       num(b.deposit) ? `DP${b.deposit_method ? ' (' + b.deposit_method + ')' : ''}: ${peso(b.deposit)}${b.deposit_date ? ' on ' + fmtLong(b.deposit_date) : ''} · Ref. no. ${b.deposit_ref || '—'}` : '',
       num(b.balance_paid) ? `Balance paid${b.balance_method ? ' (' + b.balance_method + ')' : ''}: ${peso(b.balance_paid)}${b.balance_paid_at ? ' on ' + fmtLong(manilaDate(b.balance_paid_at)) : ''} · Ref. no. ${b.balance_ref || '—'}` : '',
       `Total received: ${peso(r.received)}`, bal > 0 ? `Remaining balance: ${peso(bal)} (please settle before check-out)` : 'Fully paid'].filter(Boolean).join('\n'),
-    '', `Received by: ${S.me?.name || ''}`, 'Salamat po! 🌿'].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
+    '', `Received by: ${CONFIG.RECEIVED_BY}`, 'Salamat po! 🌿'].filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 async function renderProof(b, el){
   const items = [['DP proof of payment', b.deposit_receipt], ['Balance proof of payment', b.balance_receipt]].filter(x => x[1]);
@@ -1835,7 +1956,7 @@ function bind(){
   document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
     S.tab = b.dataset.tab;
     document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
-    ['cal','find','list','set'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== S.tab));
+    ['cal','find','list','set','rev'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== S.tab));
     renderAll();
   });
   $('propChips').onclick = e => {
@@ -1978,6 +2099,15 @@ function bind(){
   $('rPrint').onclick = () => window.print();
   $('rCopy').onclick = () => S.receipt && openShare('Send receipt', receiptText(S.receipt), S.receipt, 'Acknowledgment receipt ' + arNo(S.receipt), S.receipt);
   $('shPdf').onclick = sendReceiptPdf;
+  $('rvSeg').onclick = e => { const b = e.target.closest('[data-rv]'); if (!b) return; RV.view = b.dataset.rv; RV.sel = null; renderRevenue(); };
+  $('rvPrev').onclick = () => rvShift(-1); $('rvNext').onclick = () => rvShift(1);
+  $('tab-rev').addEventListener('click', e => {
+    const o = e.target.closest('[data-open]');
+    if (o){ const b = RV.rows.find(x => x.id === o.dataset.open); if (b) openBooking(b); return; }
+    const p = e.target.closest('[data-rvp]'); if (!p) return;
+    RV.sel = RV.sel === p.dataset.rvp ? null : p.dataset.rvp; renderRevenue();
+    if (RV.sel) setTimeout(() => $('rvDetail').scrollIntoView({behavior: 'smooth', block: 'nearest'}), 50);
+  });
   $('bDep').addEventListener('input', () => { if (num($('bDep').value) > 0 && !$('bDepDate').value) $('bDepDate').value = todayISO(); });
   $('bModal').onclick = e => { if (e.target === $('bModal')) closeBooking(); };
   document.addEventListener('keydown', e => {
